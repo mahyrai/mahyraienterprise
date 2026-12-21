@@ -172,12 +172,12 @@ async def test_crud_and_range_206_streaming(phase1_env, monkeypatch) -> None:
 
     async with app.router.lifespan_context(app):
         async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
-            mod_resp = await client.post("/modules", json={"name": "Web", "slug": "web"})
+            mod_resp = await client.post("/api/modules", json={"name": "Web", "slug": "web"})
             assert mod_resp.status_code == 201
             mod_id = mod_resp.json()["id"]
 
             sc_resp = await client.post(
-                "/scenarios",
+                "/api/scenarios",
                 json={
                     "module_id": mod_id,
                     "code": "TC-WEB-1",
@@ -191,7 +191,7 @@ async def test_crud_and_range_206_streaming(phase1_env, monkeypatch) -> None:
             sc_id = sc_resp.json()["id"]
             assert sc_resp.json()["status"] == "draft"
 
-            patch_resp = await client.patch(f"/scenarios/{sc_id}", json={"status": "active"})
+            patch_resp = await client.patch(f"/api/scenarios/{sc_id}", json={"status": "active"})
             assert patch_resp.status_code == 200
             assert patch_resp.json()["status"] == "active"
 
@@ -220,13 +220,13 @@ async def test_crud_and_range_206_streaming(phase1_env, monkeypatch) -> None:
                 await db.commit()
                 ev_id = ev.id
 
-            head_resp = await client.head(f"/evidence/{ev_id}/stream")
+            head_resp = await client.head(f"/api/evidence/{ev_id}/stream")
             assert head_resp.status_code == 200
             assert head_resp.headers["accept-ranges"] == "bytes"
             assert head_resp.headers["content-length"] == "16"
 
             range_resp = await client.get(
-                f"/evidence/{ev_id}/stream", headers={"Range": "bytes=4-9"}
+                f"/api/evidence/{ev_id}/stream", headers={"Range": "bytes=4-9"}
             )
             assert range_resp.status_code == 206
             assert range_resp.headers["content-range"] == "bytes 4-9/16"

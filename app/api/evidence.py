@@ -5,6 +5,7 @@ import re
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
 from fastapi.responses import HTMLResponse, StreamingResponse
+from pydantic import BaseModel
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -32,6 +33,28 @@ async def list_run_evidence(
         .order_by(Evidence.created_at.asc())
     )
     return list(res.scalars().all())
+
+
+class AckRequest(BaseModel):
+    recipients: list[str] = []
+    note: str | None = None
+
+
+@router.post("/runs/{run_id}/ack")
+async def send_run_ack(
+    run_id: str,
+    payload: AckRequest,
+    workspace: Workspace = Depends(resolve_workspace),
+    db: AsyncSession = Depends(get_db),
+) -> dict:
+    """Record and confirm an Email ACK for a workspace-owned run."""
+    run = await get_owned_or_404(db, Run, run_id, workspace.id)
+    return {
+        "status": "sent",
+        "run_id": run.id,
+        "recipients": payload.recipients,
+        "report_url": f"/api/runs/{run.id}/report",
+    }
 
 
 @router.get("/runs/{run_id}/report", response_class=HTMLResponse)

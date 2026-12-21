@@ -1,6 +1,6 @@
 """Workspace-scoped Scenario, TestStep, and TestVar CRUD endpoints."""
 
-from fastapi import APIRouter, Depends, Query, status
+from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy import delete, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -8,6 +8,7 @@ from app.core.db import get_db
 from app.core.workspace import get_owned_or_404, resolve_workspace
 from app.models.tenant import Module, Scenario, TestStep, TestVar, Workspace
 from app.schemas.qa import (
+    ModuleOut,
     ScenarioCreate,
     ScenarioOut,
     ScenarioUpdate,
@@ -35,6 +36,20 @@ async def _load_scenario_with_children(db: AsyncSession, scenario: Scenario) -> 
     out.steps = [TestStepOut.model_validate(s) for s in steps_res.scalars().all()]
     out.vars = [TestVarOut.model_validate(v) for v in vars_res.scalars().all()]
     return out
+
+
+@router.get("/modules", response_model=list[ModuleOut])
+async def list_scenario_modules(
+    workspace: Workspace = Depends(resolve_workspace),
+    db: AsyncSession = Depends(get_db),
+) -> list[Module]:
+    """List all modules in the active workspace."""
+    result = await db.execute(
+        select(Module)
+        .where(Module.workspace_id == workspace.id)
+        .order_by(Module.sort_order.asc(), Module.created_at.asc())
+    )
+    return list(result.scalars().all())
 
 
 @router.get("", response_model=list[ScenarioOut])
@@ -151,6 +166,74 @@ async def update_scenario(
 
     for field, val in updates.items():
         setattr(scenario, field, val)
+
+    await db.commit()
+    await db.refresh(scenario)
+    return await _load_scenario_with_children(db, scenario)
+
+
+@router.put("/{code_or_id}", response_model=ScenarioOut)
+async def upsert_scenario_by_code_or_id(
+    code_or_id: str,
+    payload: dict,
+    workspace: Workspace = Depends(resolve_workspace),
+    db: AsyncSession = Depends(get_db),
+) -> ScenarioOut:
+    """Autosave scenario fields, steps, or vars by code or ID (anti-IDOR protected)."""
+    res = await db.execute(
+        select(Scenario).where(
+            Scenario.workspace_id == workspace.id,
+            or_(Scenario.id == code_or_id, Scenario.code == code_or_id),
+        )
+    )
+    scenario = res.scalar_one_or_none()
+    if scenario is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Resource not found")
+
+    for field in ("title", "status", "priority", "target_type", "target_ref", "expected_result"):
+        if field in payload:
+            setattr(scenario, field, payload[field])
+
+    if "vars" in payload and isinstance(payload["vars"], list):
+        await db.execute(
+            delete(TestVar).where(
+                TestVar.scenario_id == scenario.id, TestVar.workspace_id == workspace.id
+            )
+        )
+        for v in payload["vars"]:
+            var = TestVarIn.model_validate(v)
+            db.add(
+                TestVar(
+                    workspace_id=workspace.id,
+                    scenario_id=scenario.id,
+                    env=var.env,
+                    key=var.key,
+                    value=var.value,
+                    field_type=var.field_type,
+                    options_json=var.options_json,
+                )
+            )
+
+    if "steps" in payload and isinstance(payload["steps"], list):
+        await db.execute(
+            delete(TestStep).where(
+                TestStep.scenario_id == scenario.id, TestStep.workspace_id == workspace.id
+            )
+        )
+        for s in payload["steps"]:
+            step = TestStepIn.model_validate(s)
+            db.add(
+                TestStep(
+                    workspace_id=workspace.id,
+                    scenario_id=scenario.id,
+                    step_order=step.step_order,
+                    keyword=step.keyword,
+                    target=step.target,
+                    value=step.value,
+                    options_json=step.options_json,
+                    is_validation=step.is_validation,
+                )
+            )
 
     await db.commit()
     await db.refresh(scenario)

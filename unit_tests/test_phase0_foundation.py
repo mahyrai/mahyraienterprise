@@ -34,16 +34,16 @@ async def test_health_and_default_workspace(tmp_path, monkeypatch) -> None:
 
     async with app.router.lifespan_context(app):
         async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
-            health_resp = await client.get("/health")
+            health_resp = await client.get("/api/health")
             assert health_resp.status_code == 200
             assert health_resp.json()["status"] == "ok"
             assert health_resp.json()["database"] == "ok"
 
-            ws_resp = await client.get("/workspace")
+            ws_resp = await client.get("/api/workspace")
             assert ws_resp.status_code == 200
             assert ws_resp.json()["slug"] == "default"
 
-            missing_ws = await client.get("/workspace", headers={"X-Workspace": "nonexistent"})
+            missing_ws = await client.get("/api/workspace", headers={"X-Workspace": "nonexistent"})
             assert missing_ws.status_code == 404
 
 

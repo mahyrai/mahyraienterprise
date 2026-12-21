@@ -107,6 +107,7 @@ class ScenarioOut(BaseModel):
 class RunTriggerRequest(BaseModel):
     scenario_id: str
     env: Literal["dev", "stg"] = "dev"
+    device_id: str | None = None
     vars_override: dict[str, Any] = Field(default_factory=dict)
     allow_destructive: bool = False
     triggered_by: Literal["ui", "cli"] = "ui"

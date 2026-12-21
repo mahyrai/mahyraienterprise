@@ -1,4 +1,6 @@
+import { initAIWorkspace } from "./ai.js";
 import { apiFetch } from "./api.js";
+import { initConfigTab } from "./config.js";
 import { loadScenarios } from "./scenarios.js";
 import { initTheme } from "./theme.js";
 
@@ -6,7 +8,7 @@ let activeTab = "module";
 let activeModuleId = "";
 
 async function renderNavAndModules() {
-  const modules = await apiFetch("/modules");
+  const modules = await apiFetch("/api/scenarios/modules");
   const nav = document.getElementById("navTabs");
   nav.innerHTML = "";
 
@@ -24,6 +26,7 @@ async function renderNavAndModules() {
       document.getElementById(`tab-${tabName}`).classList.add("active");
       document.body.className = `tab-${tabName}-active`;
       if (tabName === "module") loadScenarios(activeModuleId);
+      if (tabName === "config") initConfigTab();
     };
     nav.appendChild(btn);
   };
@@ -40,7 +43,7 @@ async function renderNavAndModules() {
 async function checkHealth() {
   const el = document.getElementById("sc-health");
   try {
-    const data = await apiFetch("/health");
+    const data = await apiFetch("/api/health");
     el.textContent = `Ready · DB ${data.database}`;
   } catch {
     el.textContent = "Offline";
@@ -62,14 +65,14 @@ document.getElementById("btnNewModule").onclick = async () => {
   const name = prompt("Module name (e.g. Web App):");
   if (!name) return;
   const slug = name.toLowerCase().replace(/[^a-z0-9]+/g, "-");
-  const mod = await apiFetch("/modules", { method: "POST", body: JSON.stringify({ name, slug }) });
+  const mod = await apiFetch("/api/modules", { method: "POST", body: JSON.stringify({ name, slug }) });
   activeModuleId = mod.id;
   await renderNavAndModules();
   await loadScenarios(activeModuleId);
 };
 
 document.getElementById("btnNewScenario").onclick = async () => {
-  const modules = await apiFetch("/modules");
+  const modules = await apiFetch("/api/scenarios/modules");
   if (!modules.length) {
     alert("Create a Module first.");
     return;
@@ -78,7 +81,7 @@ document.getElementById("btnNewScenario").onclick = async () => {
   const code = prompt("Scenario code (e.g. TC-001):");
   const title = prompt("Scenario title:");
   if (!code || !title) return;
-  await apiFetch("/scenarios", {
+  await apiFetch("/api/scenarios", {
     method: "POST",
     body: JSON.stringify({ module_id: modId, code, title, target_type: "api", status: "draft" }),
   });
@@ -87,3 +90,4 @@ document.getElementById("btnNewScenario").onclick = async () => {
 
 checkHealth();
 renderNavAndModules().then(() => loadScenarios(activeModuleId));
+initAIWorkspace(() => loadScenarios(activeModuleId));

@@ -3,14 +3,15 @@
 import asyncio
 from pathlib import Path
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Query, status
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core import db as db_mod
 from app.core.config import get_settings
-from app.core.db import AsyncSessionLocal, get_db
+from app.core.db import get_db
 from app.core.workspace import get_owned_or_404, resolve_workspace
 from app.engine.runner import (
     execute_run,
@@ -57,6 +58,7 @@ async def trigger_run(
         triggered_by=payload.triggered_by,
         env=payload.env,
         target_type=scenario.target_type,
+        device_id=payload.device_id,
         vars_override_json=payload.vars_override or None,
         status="queued",
     )
@@ -64,22 +66,32 @@ async def trigger_run(
     await db.commit()
     await db.refresh(run)
 
-    asyncio.create_task(execute_run(run.id, AsyncSessionLocal))
+    asyncio.create_task(execute_run(run.id, db_mod.AsyncSessionLocal))
     return await _load_run_out(db, run)
 
 
 @router.get("", response_model=list[RunOut])
 async def list_runs(
+    tests: str | None = Query(default=None),
     workspace: Workspace = Depends(resolve_workspace),
     db: AsyncSession = Depends(get_db),
 ) -> list[RunOut]:
-    """List recent runs in the active workspace."""
-    res = await db.execute(
-        select(Run)
-        .where(Run.workspace_id == workspace.id)
-        .order_by(Run.started_at.desc())
-        .limit(50)
-    )
+    """List recent runs in the active workspace, optionally filtered by scenario code/id."""
+    stmt = select(Run).where(Run.workspace_id == workspace.id)
+    if tests:
+        tokens = [t.strip() for t in tests.split(",") if t.strip()]
+        if tokens:
+            sc_res = await db.execute(
+                select(Scenario.id).where(
+                    Scenario.workspace_id == workspace.id,
+                    (Scenario.id.in_(tokens)) | (Scenario.code.in_(tokens)),
+                )
+            )
+            sc_ids = list(sc_res.scalars().all())
+            if not sc_ids:
+                return []
+            stmt = stmt.where(Run.scenario_id.in_(sc_ids))
+    res = await db.execute(stmt.order_by(Run.started_at.desc()).limit(50))
     return [await _load_run_out(db, r) for r in res.scalars().all()]
 
 

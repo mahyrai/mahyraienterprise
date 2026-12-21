@@ -16,9 +16,9 @@ from app.engine.adapters.base import ExecutionContext, TargetAdapter
 from app.engine.adapters.web_adapter import WebPlaywrightAdapter
 from app.engine.exceptions import AssertionFailure, EnvironmentFailure, ExecutionFailure, SafetyGateBlocked
 from app.engine.executor import execute_steps
-from app.evidence.media import annotate_val_screenshot
+from app.evidence.media import annotate_val_screenshot, compress_video_ffmpeg
 from app.evidence.report import generate_html_report
-from app.models.tenant import Evidence, Run, RunResult, Scenario, TestStep, TestVar
+from app.models.tenant import Device, Evidence, Run, RunResult, Scenario, TestStep, TestVar
 
 _LOG_SUBSCRIBERS: dict[str, set[asyncio.Queue[str | None]]] = defaultdict(set)
 _PAUSE_WAITERS: dict[str, tuple[asyncio.Event, dict[str, str | None]]] = {}
@@ -49,12 +49,36 @@ def submit_human_input(run_id: str, value: str | None) -> bool:
     return True
 
 
-def _build_default_adapter(target_type: str) -> TargetAdapter:
+def _build_default_adapter(target_type: str, browser_name: str = "chromium") -> TargetAdapter:
     if target_type == "api":
         return ApiAdapter()
     if target_type == "web":
-        return WebPlaywrightAdapter()
+        return WebPlaywrightAdapter(browser_name=browser_name)
     raise EnvironmentFailure(f"Target adapter '{target_type}' is not implemented in Phase 1")
+
+
+async def _run_pytest_escape_hatch(target_ref: str, run_dir: Path, run_id: str) -> None:
+    """Execute a pytest escape-hatch script and stream output to run.log."""
+    import sys
+
+    proc = await asyncio.create_subprocess_exec(
+        sys.executable,
+        "-m",
+        "pytest",
+        "-v",
+        target_ref,
+        stdout=asyncio.subprocess.PIPE,
+        stderr=asyncio.subprocess.STDOUT,
+    )
+    assert proc.stdout is not None
+    while True:
+        raw = await proc.stdout.readline()
+        if not raw:
+            break
+        await _append_log(run_dir, run_id, raw.decode("utf-8", errors="replace").rstrip())
+    rc = await proc.wait()
+    if rc != 0:
+        raise AssertionFailure(f"pytest escape hatch failed with exit code {rc}")
 
 
 async def _append_log(run_dir: Path, run_id: str, message: str) -> None:
@@ -155,8 +179,12 @@ async def execute_run(
         adapter: TargetAdapter | None = None
 
         try:
-            factory = adapter_factory or _build_default_adapter
-            adapter = factory(run.target_type)
+            browser_name = "chromium"
+            if run.device_id:
+                dev = await db.get(Device, run.device_id)
+                if dev and dev.identifier.startswith("web:"):
+                    browser_name = dev.identifier.split(":", 1)[1]
+            adapter = adapter_factory(run.target_type) if adapter_factory else _build_default_adapter(run.target_type, browser_name)
             await _append_log(run_dir, run.id, f"[TC] Pre-flight OK for {scenario.code} ({run.target_type})")
 
             for tc in tcs:
@@ -164,6 +192,7 @@ async def execute_run(
                 rr.status = "running"
                 rr.started_at = datetime.now(timezone.utc)
                 await db.commit()
+                await _append_log(run_dir, run.id, f"[TC_STATUS] {tc.id} running")
 
                 steps_res = await db.execute(
                     select(TestStep)
@@ -206,13 +235,18 @@ async def execute_run(
 
                 t0 = datetime.now(timezone.utc)
                 try:
-                    await execute_steps(steps, adapter, ctx, tc.code)
+                    if tc.target_ref and tc.target_ref.endswith(".py"):
+                        await _run_pytest_escape_hatch(tc.target_ref, run_dir, run.id)
+                    else:
+                        await execute_steps(steps, adapter, ctx, tc.code)
                     rr.status = "pass"
                     tc.ever_passed = True
                     tc.last_passed_at = datetime.now(timezone.utc)
+                    await _append_log(run_dir, run.id, f"[TC_STATUS] {tc.id} pass")
                 except SafetyGateBlocked as exc:
                     rr.status = "skip"
                     rr.error_message = str(exc)
+                    await _append_log(run_dir, run.id, f"[TC_STATUS] {tc.id} skip")
                     await _append_log(run_dir, run.id, f"[TC] {tc.code} skipped: {exc}")
                 except AssertionFailure as exc:
                     rr.status = "fail"
@@ -221,6 +255,7 @@ async def execute_run(
                     overall_status = "fail"
                     overall_failure_kind = "assertion"
                     overall_error = str(exc)
+                    await _append_log(run_dir, run.id, f"[TC_STATUS] {tc.id} fail")
                     await _append_log(run_dir, run.id, f"[TC] {tc.code} failed (assertion): {exc}")
                 except (EnvironmentFailure, ExecutionFailure, Exception) as exc:
                     rr.status = "error"
@@ -229,6 +264,7 @@ async def execute_run(
                     overall_status = "error"
                     overall_failure_kind = "environment"
                     overall_error = str(exc)
+                    await _append_log(run_dir, run.id, f"[TC_STATUS] {tc.id} error")
                     await _append_log(run_dir, run.id, f"[TC] {tc.code} error (environment): {exc}")
                 finally:
                     t1 = datetime.now(timezone.utc)
@@ -261,6 +297,27 @@ async def execute_run(
         finally:
             if adapter is not None:
                 await adapter.close()
+
+        raw_video_dir = run_dir / "evidence" / "raw_video"
+        if raw_video_dir.exists():
+            raw_files = sorted(raw_video_dir.glob("*.webm"))
+            if raw_files:
+                mp4_out = run_dir / "evidence" / "suite.mp4"
+                compressed = await compress_video_ffmpeg(raw_files[0], mp4_out)
+                if compressed is not None:
+                    run.video_path = str(compressed)
+                    db.add(
+                        Evidence(
+                            workspace_id=run.workspace_id,
+                            run_id=run.id,
+                            kind="video",
+                            label="Execution Video",
+                            file_path=str(compressed),
+                            mime_type="video/mp4",
+                            size_bytes=compressed.stat().st_size,
+                        )
+                    )
+                    await db.commit()
 
         log_path = run_dir / "run.log"
         if log_path.exists():

@@ -8,14 +8,18 @@ from fastapi import FastAPI
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
+from app.api.ai import router as ai_router
+from app.api.config_mgmt import router as config_router
+from app.api.devices import router as devices_router
 from app.api.evidence import router as evidence_router
 from app.api.health import router as health_router
 from app.api.modules import router as modules_router
 from app.api.runner import router as runner_router
 from app.api.scenarios import router as scenarios_router
+from app.core import db as db_mod
 from app.core.config import get_settings
-from app.core.db import AsyncSessionLocal, Base, engine
 from app.core.recovery import recover_orphaned_sessions
+from app.core.seed import seed_default_workspace_data
 from app.core.workspace import ensure_default_workspace
 import app.models  # noqa: F401
 
@@ -23,16 +27,17 @@ import app.models  # noqa: F401
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     """Initialize tables, seed default workspace, and recover orphaned sessions."""
-    async with engine.begin() as conn:
-        await conn.run_sync(Base.metadata.create_all)
+    async with db_mod.engine.begin() as conn:
+        await conn.run_sync(db_mod.Base.metadata.create_all)
 
-    async with AsyncSessionLocal() as db:
-        await ensure_default_workspace(db)
+    async with db_mod.AsyncSessionLocal() as db:
+        default_ws = await ensure_default_workspace(db)
+        await seed_default_workspace_data(db, default_ws)
         recovery_summary = await recover_orphaned_sessions(db)
         app.state.startup_recovery = recovery_summary
 
     yield
-    await engine.dispose()
+    await db_mod.engine.dispose()
 
 
 def create_app() -> FastAPI:
@@ -43,11 +48,17 @@ def create_app() -> FastAPI:
         version=settings.app_version,
         lifespan=lifespan,
     )
-    application.include_router(health_router)
-    application.include_router(modules_router)
-    application.include_router(scenarios_router)
-    application.include_router(runner_router)
-    application.include_router(evidence_router)
+    for router in (
+        health_router,
+        modules_router,
+        scenarios_router,
+        runner_router,
+        evidence_router,
+        devices_router,
+        ai_router,
+        config_router,
+    ):
+        application.include_router(router, prefix="/api")
 
     frontend_dir = Path(__file__).resolve().parent.parent / "frontend"
     if frontend_dir.exists():

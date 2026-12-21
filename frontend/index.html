@@ -76,30 +76,40 @@
               <button type="button" class="side-toggle" id="aiSideToggle" title="Hide session history">☰</button>
               <h2>AI Sessions</h2>
             </div>
-            <button class="btn ghost" title="New session (Phase 2)" disabled style="height:26px;font-size:15px;line-height:1;padding:0 11px;color:var(--brand);background:var(--surface-2);border:1px solid var(--border)">+</button>
+            <button class="btn ghost" id="aiNewSession" title="New session" style="height:26px;font-size:15px;line-height:1;padding:0 11px;color:var(--brand);background:var(--surface-2);border:1px solid var(--border)">+</button>
           </div>
-          <div class="list">
-            <div class="item">
-              <span class="dot"></span>
-              <span class="name muted">AI Harness activates in Phase 2</span>
-            </div>
-          </div>
+          <div class="list" id="aiSessionList"></div>
         </div>
         <div class="card">
           <div class="card-head">
             <div style="display:flex;align-items:center;gap:8px;min-width:0;flex:1">
               <button type="button" class="side-toggle side-toggle-chat" id="aiSideToggleChat" title="Show session history">☰</button>
               <h2>Chat</h2>
-              <span style="font-size:12.5px;font-weight:600;color:var(--text)">Two-Stage Draft Authoring</span>
+              <span id="aiSessionTitle" style="font-size:12.5px;font-weight:600;color:var(--text)">New Session</span>
             </div>
-            <span class="hint" style="font-weight:700;color:var(--muted)">Phase 2</span>
+            <button type="button" class="btn ghost" id="aiInjectRunBtn" title="Inject latest failed run context" style="height:26px;font-size:11.5px;padding:0 10px">Inject Failed Run</button>
           </div>
-          <div class="chat">
-            <div class="msg ai"><b>AI Harness (Phase 2)</b> — Multi-turn chat, media upload, 1-click failed run context injection, and Draft Test Case generation will connect here.</div>
-          </div>
+          <div class="chat" id="aiChat"></div>
+          <div id="aiMediaBar"></div>
           <div class="composer">
-            <textarea placeholder="Describe a requirement or paste a failed run… (Phase 2)" disabled></textarea>
-            <button class="btn" disabled>Send ➤</button>
+            <input type="file" id="aiFileInput" accept=".png,.jpg,.jpeg,.webp,.pdf" hidden />
+            <button type="button" class="btn ghost" id="aiAttachBtn" title="Attach image or PDF" style="height:42px;width:42px;padding:0;justify-content:center;background:var(--surface-2);border:1px solid var(--border);color:var(--brand)">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l8.57-8.57A4 4 0 1 1 18 8.84l-8.59 8.57a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg>
+            </button>
+            <textarea id="aiPrompt" placeholder="Describe a requirement or paste a failed run… (Enter = send, Shift+Enter = new line)"></textarea>
+            <div class="aimodel-wrap" id="aiModelWrap">
+              <button type="button" class="aimodel-btn" id="aiModelBtn"><span id="aiModelLabel">Fast Model (Low)</span> <span class="aimodel-caret">▾</span></button>
+              <div class="aimodel-pop hidden" id="aiModelPop">
+                <div class="aimodel-title">Select Model</div>
+                <div id="aiModelList"></div>
+                <div class="aimodel-effort">
+                  <span>Effort (Low / High)</span>
+                  <button type="button" class="switch" id="aiEffortSwitch" aria-pressed="false"></button>
+                </div>
+              </div>
+            </div>
+            <button type="button" class="btn" id="aiSend">Send ➤</button>
+            <button type="button" class="btn ghost hidden" id="aiStop" style="height:42px;color:var(--bad)">Stop</button>
           </div>
         </div>
       </div>
@@ -108,16 +118,16 @@
     <section id="tab-config" class="tab">
       <div class="grid">
         <div class="card">
-          <div class="card-head"><h2>Capabilities &amp; Environments</h2></div>
-          <textarea id="capsEditor" spellcheck="false" readonly>{
-  "web_chrome": { "platform": "web", "browser": "chromium", "headless": true },
-  "web_firefox": { "platform": "web", "browser": "firefox", "headless": true },
-  "api_httpx": { "platform": "api" }
-}</textarea>
+          <div class="card-head"><h2>Capabilities &amp; Environments</h2><button type="button" class="btn" id="capsSaveBtn" style="height:28px;font-size:12px">Save</button></div>
+          <textarea id="capsEditor" spellcheck="false"></textarea>
         </div>
         <div class="card">
-          <div class="card-head"><h2>Sideload Packages (.apk / .ipa)</h2></div>
-          <div class="apk-list"><div class="apk-empty">Mobile DeviceProvider &amp; Sideload Manager activate in Phase 3.</div></div>
+          <div class="card-head">
+            <h2>Sideload Packages (.apk / .ipa)</h2>
+            <input type="file" id="apkFileInput" accept=".apk,.apks,.xapk,.ipa" hidden />
+            <button type="button" class="btn ghost" id="apkUploadBtn" style="height:28px;font-size:12px">+ Upload</button>
+          </div>
+          <div class="apk-list" id="apkList"></div>
         </div>
       </div>
     </section>

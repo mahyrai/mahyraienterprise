@@ -9,7 +9,7 @@ export async function loadScenarios(moduleId = "") {
   const searchEl = document.getElementById("modSearch");
   if (searchEl && searchEl.value.trim()) params.set("search", searchEl.value.trim());
 
-  const scenarios = await apiFetch(`/scenarios?${params.toString()}`);
+  const scenarios = await apiFetch(`/api/scenarios?${params.toString()}`);
   renderScenariosTable(scenarios, moduleId);
   return scenarios;
 }
@@ -57,7 +57,7 @@ function renderScenariosTable(scenarios, moduleId) {
         </td>
         <td class="col-act">
           <div class="act-btns">
-            <a class="rowrun" href="/runner?scenario_id=${suite.id}&ws=${encodeURIComponent(getWorkspace())}" title="Open Runner">▶</a>
+            <a class="rowrun" href="/runner?focus=${encodeURIComponent(suite.code)}&ws=${encodeURIComponent(getWorkspace())}" title="Open Runner">▶</a>
             <span class="rowrun-slot" aria-hidden="true"></span>
           </div>
         </td>
@@ -87,7 +87,7 @@ function renderScenariosTable(scenarios, moduleId) {
             </td>
             <td class="col-act">
               <div class="act-btns">
-                <a class="rowrun" href="/runner?scenario_id=${tc.id}&ws=${encodeURIComponent(getWorkspace())}" title="Run TC">▶</a>
+                <a class="rowrun" href="/runner?focus=${encodeURIComponent(tc.code)}&ws=${encodeURIComponent(getWorkspace())}" title="Run TC">▶</a>
                 <span class="rowrun-slot"></span>
               </div>
             </td>
@@ -99,7 +99,7 @@ function renderScenariosTable(scenarios, moduleId) {
             renderScenariosTable(scenarios, moduleId);
           };
           tbody.appendChild(sub);
-          if (tcOpen) tbody.appendChild(buildDetailRow(tc, true));
+          if (tcOpen) tbody.appendChild(buildDetailRow(tc, true, () => loadScenarios(moduleId)));
         });
       }
     }
@@ -128,24 +128,32 @@ function renderScenariosTable(scenarios, moduleId) {
         </td>
         <td class="col-act">
           <div class="act-btns">
-            <a class="rowrun" href="/runner?scenario_id=${tc.id}&ws=${encodeURIComponent(getWorkspace())}" title="Run TC">▶</a>
-            <span class="rowrun-slot"></span>
+            <a class="rowrun" href="/runner?focus=${encodeURIComponent(tc.code)}&ws=${encodeURIComponent(getWorkspace())}" title="Run TC">▶</a>
+            ${tc.status === "draft" ? `<button class="rowrun btn-approve" type="button" title="Approve Draft">✓</button>` : `<span class="rowrun-slot"></span>`}
           </div>
         </td>
       `;
-      tr.onclick = (e) => {
+      tr.onclick = async (e) => {
         if (e.target.closest("a")) return;
+        if (e.target.closest(".btn-approve")) {
+          await apiFetch(`/api/scenarios/${encodeURIComponent(tc.code)}`, {
+            method: "PUT",
+            body: JSON.stringify({ status: "active" }),
+          });
+          await loadScenarios(moduleId);
+          return;
+        }
         if (expandedIds.has(tc.id)) expandedIds.delete(tc.id);
         else expandedIds.add(tc.id);
         renderScenariosTable(scenarios, moduleId);
       };
       tbody.appendChild(tr);
-      if (open) tbody.appendChild(buildDetailRow(tc, false));
+      if (open) tbody.appendChild(buildDetailRow(tc, false, () => loadScenarios(moduleId)));
     }
   }
 }
 
-function buildDetailRow(sc, isSub) {
+function buildDetailRow(sc, isSub, onSaved) {
   const tr = document.createElement("tr");
   tr.className = isSub ? "sc-detail sc-sub-detail" : "sc-detail";
   const td = document.createElement("td");
@@ -177,7 +185,7 @@ function buildDetailRow(sc, isSub) {
         const chk = document.createElement("input");
         chk.type = "checkbox";
         chk.checked = v.value === "true";
-        chk.onchange = () => { v.value = String(chk.checked); queueSaveVars(sc.id, vars); };
+        chk.onchange = () => { v.value = String(chk.checked); queueSaveVars(sc.code, vars, onSaved); };
         lbl.appendChild(chk);
         lbl.appendChild(document.createTextNode(v.key));
         dataPop.appendChild(lbl);
@@ -186,7 +194,7 @@ function buildDetailRow(sc, isSub) {
         inp.className = "vfield";
         inp.value = v.value || "";
         inp.placeholder = `${v.key} (${v.env})`;
-        inp.oninput = () => { v.value = inp.value; queueSaveVars(sc.id, vars); };
+        inp.oninput = () => { v.value = inp.value; queueSaveVars(sc.code, vars, onSaved); };
         dataPop.appendChild(inp);
       }
     }
@@ -205,14 +213,18 @@ function buildDetailRow(sc, isSub) {
   return tr;
 }
 
-function queueSaveVars(scenarioId, vars) {
+function queueSaveVars(scenarioCode, vars) {
   clearTimeout(saveTimer);
-  saveTimer = setTimeout(() => {
-    apiFetch(`/scenarios/${scenarioId}/vars`, {
+  saveTimer = setTimeout(async () => {
+    await apiFetch(`/api/scenarios/${encodeURIComponent(scenarioCode)}`, {
       method: "PUT",
-      body: JSON.stringify(vars.map(({ env, key, value, field_type, options_json }) => ({
-        env, key, value, field_type, options_json,
-      }))),
+      body: JSON.stringify({
+        vars: vars.map(({ env, key, value, field_type, options_json }) => ({
+          env, key, value, field_type, options_json,
+        })),
+      }),
     });
+    const st = document.getElementById("sc-health");
+    if (st) st.textContent = `Saved ${scenarioCode}`;
   }, 450);
 }
