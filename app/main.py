@@ -5,7 +5,11 @@ from collections.abc import AsyncIterator
 
 from fastapi import FastAPI
 
+from app.api.evidence import router as evidence_router
 from app.api.health import router as health_router
+from app.api.modules import router as modules_router
+from app.api.runner import router as runner_router
+from app.api.scenarios import router as scenarios_router
 from app.core.config import get_settings
 from app.core.db import AsyncSessionLocal, Base, engine
 from app.core.recovery import recover_orphaned_sessions
@@ -37,6 +41,10 @@ def create_app() -> FastAPI:
         lifespan=lifespan,
     )
     application.include_router(health_router)
+    application.include_router(modules_router)
+    application.include_router(scenarios_router)
+    application.include_router(runner_router)
+    application.include_router(evidence_router)
     return application
 
 
