@@ -274,7 +274,7 @@ async def execute_run(
                     for art in ctx.artifacts:
                         art_path = Path(art["file_path"])
                         if art["kind"] == "val_screenshot":
-                            annotate_val_screenshot(art_path, art.get("bbox"), art.get("label", "VAL"))
+                            annotate_val_screenshot(art_path, art.get("bbox"), art.get("label", "VAL"), tc_code=tc.code)
                         size = art_path.stat().st_size if art_path.exists() else None
                         db.add(
                             Evidence(

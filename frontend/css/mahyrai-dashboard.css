@@ -49,6 +49,7 @@
 .theme-btn svg { width: 16px; height: 16px; display: block; }
 .theme-btn:hover { border-color: var(--brand); }
 * { box-sizing: border-box; }
+.hidden { display: none !important; }
 html, body { height: 100%; }
 body { margin: 0; background: var(--bg); color: var(--text);
   font: 14px/1.6 'Inter', system-ui, -apple-system, sans-serif;

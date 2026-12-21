@@ -123,6 +123,20 @@ async def resume_paused_run(
     return {"status": "resumed"}
 
 
+@router.get("/{run_id}/log")
+async def get_run_log(
+    run_id: str,
+    workspace: Workspace = Depends(resolve_workspace),
+    db: AsyncSession = Depends(get_db),
+) -> dict[str, list[str]]:
+    """Return persisted log lines for a workspace-owned run."""
+    run = await get_owned_or_404(db, Run, run_id, workspace.id)
+    log_file = get_settings().data_dir / "runs" / run.id / "run.log"
+    if not log_file.exists():
+        return {"lines": []}
+    return {"lines": log_file.read_text(encoding="utf-8", errors="replace").splitlines()}
+
+
 @router.get("/{run_id}/stream")
 async def stream_run_logs(
     run_id: str,

@@ -54,9 +54,14 @@ export async function initAIWorkspace(onDraftCreated) {
     promptEl.focus();
   };
 
-  document.getElementById("aiModelBtn").onclick = () => {
+  document.getElementById("aiModelBtn").onclick = (e) => {
+    e.stopPropagation();
     document.getElementById("aiModelPop").classList.toggle("hidden");
   };
+  document.getElementById("aiModelPop").onclick = (e) => e.stopPropagation();
+  document.addEventListener("click", () => {
+    document.getElementById("aiModelPop").classList.add("hidden");
+  });
   document.getElementById("aiEffortSwitch").onclick = () => {
     selectedEffort = selectedEffort === "low" ? "high" : "low";
     localStorage.setItem("mahyrai-ai-effort", selectedEffort);
@@ -149,7 +154,12 @@ function renderChat(session) {
   document.getElementById("aiSessionTitle").textContent = session.title;
   const chat = document.getElementById("aiChat");
   chat.innerHTML = "";
-  for (const msg of session.messages || []) {
+  const msgs = session.messages || [];
+  if (!msgs.length) {
+    chat.innerHTML = `<div class="sys">Describe a requirement, paste a failed run, or attach a screenshot…</div>`;
+    return;
+  }
+  for (const msg of msgs) {
     const div = document.createElement("div");
     div.className = `msg ${msg.role === "user" ? "user" : "ai"}`;
     div.textContent = msg.content;

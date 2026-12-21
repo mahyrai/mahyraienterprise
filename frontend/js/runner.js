@@ -9,7 +9,6 @@ let lastRunId = null;
 let activeEventSource = null;
 
 initTheme();
-document.getElementById("runnerWsLabel").textContent = `Workspace: ${getWorkspace()}`;
 
 async function init() {
   [allScenarios, devices] = await Promise.all([
@@ -18,15 +17,6 @@ async function init() {
   ]);
 
   renderDeviceMenu();
-
-  const sel = document.getElementById("runnerScenarioSelect");
-  sel.innerHTML = "";
-  for (const sc of allScenarios) {
-    const opt = document.createElement("option");
-    opt.value = sc.id;
-    opt.textContent = `${sc.code} — ${sc.title}`;
-    sel.appendChild(opt);
-  }
 
   const params = new URLSearchParams(location.search);
   const focusCode = params.get("focus");
@@ -37,11 +27,6 @@ async function init() {
   if (target) {
     await selectTarget(target);
   }
-
-  sel.onchange = async () => {
-    const found = allScenarios.find((s) => s.id === sel.value);
-    if (found) await selectTarget(found);
-  };
 }
 
 function renderDeviceMenu() {
@@ -66,21 +51,13 @@ function renderDeviceMenu() {
     };
     menu.appendChild(btn);
   }
-  const reconnect = document.createElement("button");
-  reconnect.type = "button";
-  reconnect.className = "dev-pick-item";
-  reconnect.innerHTML = `<span class="dev-pick-meta"><span class="dev-pick-model">↻ Reconnect Devices</span><span class="dev-pick-serial">Refresh providers</span></span>`;
-  reconnect.onclick = async () => {
-    devices = await apiFetch("/api/devices/reconnect", { method: "POST" });
-    renderDeviceMenu();
-  };
-  menu.appendChild(reconnect);
 }
 
 async function selectTarget(sc) {
   activeScenario = sc;
-  document.getElementById("runnerScenarioSelect").value = sc.id;
-  document.getElementById("runnerTargetCode").textContent = `${sc.code} · ${sc.target_type.toUpperCase()}`;
+  const children = sc.type === "suite" ? allScenarios.filter((c) => c.suite_id === sc.id) : [];
+  document.getElementById("runnerTargetCode").textContent =
+    sc.type === "suite" ? `${sc.code} · ${children.length} TEST CASES` : `${sc.code} · ${sc.target_type.toUpperCase()}`;
   document.getElementById("runnerTargetTitle").textContent = sc.title;
 
   const matchingDev = devices.find((d) =>
@@ -97,17 +74,33 @@ async function selectTarget(sc) {
     ? `<span class="badge g">Ever Passed</span>`
     : `<span class="badge a">${sc.status}</span>`;
 
+  // Collect editable vars (for suites, aggregate unique non-checkbox child vars)
+  const rawVars = sc.type === "suite"
+    ? children.flatMap((c) => c.vars || [])
+    : (sc.vars || []);
+  const seenKeys = new Set();
+  const editableVars = rawVars.filter((v) => {
+    if (v.field_type === "checkbox" || seenKeys.has(v.key)) return false;
+    seenKeys.add(v.key);
+    return true;
+  });
+
+  const dataSection = document.getElementById("dataSection");
   const fieldsEl = document.getElementById("dataFields");
   fieldsEl.innerHTML = "";
-  for (const v of sc.vars || []) {
-    const lbl = document.createElement("label");
-    lbl.innerHTML = `<span class="df-lbl">${v.key}</span><span class="df-wrap"><input data-var="${v.key}" value="${v.value || ""}" /></span>`;
-    fieldsEl.appendChild(lbl);
+  if (!editableVars.length) {
+    dataSection.style.display = "none";
+  } else {
+    dataSection.style.display = "";
+    for (const v of editableVars) {
+      const lbl = document.createElement("label");
+      lbl.innerHTML = `<span class="df-lbl">${v.key}</span><span class="df-wrap"><input data-var="${v.key}" value="${v.value || ""}" /></span>`;
+      fieldsEl.appendChild(lbl);
+    }
   }
 
   const split = document.getElementById("suiteSplit");
   if (sc.type === "suite") {
-    const children = allScenarios.filter((c) => c.suite_id === sc.id);
     split.classList.add("is-suite");
     document.getElementById("suiteCount").textContent = String(children.length);
     renderSuiteList(children, {});
@@ -149,7 +142,7 @@ function renderSuiteList(children, statusMap) {
 
 function openTcDrawer(tc) {
   document.getElementById("drawerTitle").textContent = `${tc.code} · ${tc.title}`;
-  const stepsHtml = (tc.steps || []).map((s) => `<li>${s.keyword} ${s.target || ""}</li>`).join("");
+  const stepsHtml = (tc.steps || []).map((s) => `<li><span class="mono">${s.keyword}</span> ${s.target || ""}</li>`).join("");
   const varsHtml = (tc.vars || []).map((v) => `<span class="std-k">${v.key}</span><span class="std-v">${v.value || ""}</span>`).join("");
   document.getElementById("drawerBody").innerHTML = `
     <div class="std-grid">
@@ -162,8 +155,10 @@ function openTcDrawer(tc) {
 }
 
 function appendLog(line) {
-  if (line.startsWith("[TC_STATUS] ")) {
-    const [, tcId, st] = line.split(" ");
+  if (line.includes("[TC_STATUS] ")) {
+    const idx = line.indexOf("[TC_STATUS] ");
+    const parts = line.slice(idx + 12).trim().split(" ");
+    const [tcId, st] = parts;
     if (activeScenario && activeScenario.type === "suite") {
       const children = allScenarios.filter((c) => c.suite_id === activeScenario.id);
       window.__suiteStatusMap = window.__suiteStatusMap || {};
@@ -211,7 +206,20 @@ function attachToRunStream(runId) {
 }
 
 document.getElementById("btnCloseDrawer").onclick = () => document.getElementById("suiteTcDrawer").classList.remove("open");
-document.getElementById("devPickBtn").onclick = () => document.getElementById("devMenu").classList.toggle("open");
+document.getElementById("devPickBtn").onclick = (e) => {
+  e.stopPropagation();
+  document.getElementById("devMenu").classList.toggle("open");
+};
+document.addEventListener("click", () => document.getElementById("devMenu").classList.remove("open"));
+
+document.getElementById("btnReconnectDev").onclick = async () => {
+  const dot = document.getElementById("devDot");
+  dot.className = "dev-dot checking";
+  devices = await apiFetch("/api/devices/reconnect", { method: "POST" });
+  dot.className = "dev-dot on";
+  renderDeviceMenu();
+};
+
 document.getElementById("btnTroubleshoot").onclick = async () => {
   const side = document.getElementById("runnerAiSide");
   side.classList.toggle("on");
@@ -230,10 +238,13 @@ document.getElementById("btnCloseAiSide").onclick = () => document.getElementByI
 document.getElementById("hrToggle").onclick = () => document.getElementById("historyReport").classList.toggle("min");
 document.getElementById("imgLightbox").onclick = () => document.getElementById("imgLightbox").classList.remove("show");
 document.getElementById("btnCloseAck").onclick = () => document.getElementById("ackBackdrop").classList.remove("open");
-document.getElementById("btnCopyAck").onclick = async () => {
+document.getElementById("btnCopyAck").onclick = () => {
+  if (lastRunId) navigator.clipboard?.writeText(`${location.origin}/api/runs/${lastRunId}/report`);
+};
+document.getElementById("btnSendAck").onclick = async () => {
   if (!lastRunId) return;
   await apiFetch(`/api/runs/${lastRunId}/ack`, { method: "POST", body: JSON.stringify({ recipients: [] }) });
-  navigator.clipboard?.writeText(`${location.origin}/api/runs/${lastRunId}/report`);
+  document.getElementById("ackBackdrop").classList.remove("open");
 };
 document.getElementById("btnShare").onclick = () => {
   navigator.clipboard?.writeText(location.href);
@@ -268,7 +279,7 @@ document.getElementById("btnRun").onclick = async () => {
     method: "POST",
     body: JSON.stringify({
       scenario_id: activeScenario.id,
-      env: document.getElementById("runnerEnvSelect").value,
+      env: "dev",
       device_id: selectedDeviceId,
       vars_override: varsOverride,
     }),
@@ -282,21 +293,59 @@ async function loadHistory() {
   const runs = await apiFetch(`/api/runs${query}`);
   const list = document.getElementById("historyList");
   list.innerHTML = "";
-  for (const r of runs) {
+  if (!runs.length) {
+    list.innerHTML = `<div class="hi-empty">No runs recorded yet. Click ▶ RUN to start.</div>`;
+    return;
+  }
+  runs.forEach((r, idx) => {
     const hd = r.status === "pass" ? "ok" : r.status === "running" ? "run" : "bad";
     const hb = r.status === "pass" ? "passed" : r.status === "running" ? "running" : "failed";
     const row = document.createElement("div");
-    row.className = "hi";
+    row.className = `hi ${idx === 0 ? "sel" : ""}`;
     row.innerHTML = `<span class="hd ${hd}"></span><span class="hid">${r.id.slice(0, 12)}</span><span class="hb ${hb}">${r.status}</span>`;
-    row.onclick = () => showHistoryDetail(r);
+    row.onclick = () => {
+      list.querySelectorAll(".hi").forEach((el) => el.classList.remove("sel"));
+      row.classList.add("sel");
+      showHistoryDetail(r);
+    };
     list.appendChild(row);
+  });
+  await showHistoryDetail(runs[0]);
+}
+
+function renderFormattedLog(lines) {
+  const logEl = document.getElementById("historyLog");
+  logEl.innerHTML = "";
+  for (const line of lines) {
+    if (line.includes("[TC_STATUS] ")) continue;
+    const div = document.createElement("div");
+    if (line.includes("[validasi]")) {
+      div.className = "rl-val";
+      div.textContent = line;
+    } else if (line.includes("[TC]") && line.includes("passed")) {
+      div.className = "rl-banner ok";
+      div.textContent = line;
+    } else if (line.includes("[TC]") && (line.includes("failed") || line.includes("error"))) {
+      div.className = "rl-banner bad";
+      div.textContent = line;
+    } else {
+      div.className = "rl-row rl-step";
+      div.textContent = line;
+    }
+    logEl.appendChild(div);
   }
 }
 
 async function showHistoryDetail(run) {
   lastRunId = run.id;
   document.getElementById("historyMeta").innerHTML = `<span>Run ${run.id} · ${run.env}</span><span>${run.status.toUpperCase()}</span>`;
-  const evidence = await apiFetch(`/api/runs/${run.id}/evidence`);
+
+  const [evidence, logData] = await Promise.all([
+    apiFetch(`/api/runs/${run.id}/evidence`),
+    apiFetch(`/api/runs/${run.id}/log`),
+  ]);
+  renderFormattedLog(logData.lines || []);
+
   const video = evidence.find((e) => e.kind === "video");
   const images = evidence.filter((e) => e.kind === "val_screenshot" || e.kind === "screenshot");
   document.getElementById("hrBadge").textContent = `${video ? 1 : 0} video · ${images.length} shots`;

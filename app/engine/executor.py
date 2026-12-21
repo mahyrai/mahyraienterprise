@@ -2,7 +2,7 @@
 
 from typing import Any
 
-from app.engine.adapters.base import ExecutionContext, TargetAdapter
+from app.engine.adapters.base import ExecutionContext, TargetAdapter, interpolate_vars
 from app.engine.exceptions import ExecutionFailure, SafetyGateBlocked
 from app.engine.safety import is_destructive_step
 from app.models.tenant import TestStep
@@ -33,7 +33,8 @@ async def execute_steps(
             continue
 
         tag = "[validasi]" if step.is_validation or step.keyword.lower().startswith("assert_") else "[step]"
-        await ctx.log(f"{tag} #{step.step_order} {step.keyword} target={step.target or '-'}")
+        display_target = interpolate_vars(step.target, ctx.vars) or "-"
+        await ctx.log(f"{tag} #{step.step_order} {step.keyword} target={display_target}")
 
         try:
             result = await adapter.execute_step(

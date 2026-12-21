@@ -87,7 +87,9 @@
             </div>
             <button type="button" class="btn ghost" id="aiInjectRunBtn" title="Inject latest failed run context" style="height:26px;font-size:11.5px;padding:0 10px">Inject Failed Run</button>
           </div>
-          <div class="chat" id="aiChat"></div>
+          <div class="chat" id="aiChat">
+            <div class="sys">Describe a requirement, paste a failed run, or attach a screenshot…</div>
+          </div>
           <div id="aiMediaBar"></div>
           <div class="composer">
             <input type="file" id="aiFileInput" accept=".png,.jpg,.jpeg,.webp,.pdf" hidden />
@@ -107,7 +109,7 @@
               </div>
             </div>
             <button type="button" class="btn" id="aiSend">Send ➤</button>
-            <button type="button" class="btn ghost hidden" id="aiStop" style="height:42px;color:var(--bad)">Stop</button>
+            <button type="button" class="btn ghost hidden" id="aiStop" style="height:42px;background:var(--bad-soft);color:var(--bad);border-color:transparent">Stop</button>
           </div>
         </div>
       </div>

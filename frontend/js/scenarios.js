@@ -57,8 +57,8 @@ function renderScenariosTable(scenarios, moduleId) {
         </td>
         <td class="col-act">
           <div class="act-btns">
-            <a class="rowrun" href="/runner?focus=${encodeURIComponent(suite.code)}&ws=${encodeURIComponent(getWorkspace())}" title="Open Runner">▶</a>
             <span class="rowrun-slot" aria-hidden="true"></span>
+            <a class="rowrun" href="/runner?focus=${encodeURIComponent(suite.code)}&ws=${encodeURIComponent(getWorkspace())}" title="Open Runner">▶</a>
           </div>
         </td>
       `;
@@ -87,8 +87,8 @@ function renderScenariosTable(scenarios, moduleId) {
             </td>
             <td class="col-act">
               <div class="act-btns">
-                <a class="rowrun" href="/runner?focus=${encodeURIComponent(tc.code)}&ws=${encodeURIComponent(getWorkspace())}" title="Run TC">▶</a>
                 <span class="rowrun-slot"></span>
+                <a class="rowrun" href="/runner?focus=${encodeURIComponent(tc.code)}&ws=${encodeURIComponent(getWorkspace())}" title="Run TC">▶</a>
               </div>
             </td>
           `;
@@ -128,8 +128,8 @@ function renderScenariosTable(scenarios, moduleId) {
         </td>
         <td class="col-act">
           <div class="act-btns">
-            <a class="rowrun" href="/runner?focus=${encodeURIComponent(tc.code)}&ws=${encodeURIComponent(getWorkspace())}" title="Run TC">▶</a>
             ${tc.status === "draft" ? `<button class="rowrun btn-approve" type="button" title="Approve Draft">✓</button>` : `<span class="rowrun-slot"></span>`}
+            <a class="rowrun" href="/runner?focus=${encodeURIComponent(tc.code)}&ws=${encodeURIComponent(getWorkspace())}" title="Run TC">▶</a>
           </div>
         </td>
       `;

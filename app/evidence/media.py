@@ -10,39 +10,69 @@ def annotate_val_screenshot(
     image_path: Path,
     bbox: dict[str, Any] | None,
     label: str,
+    tc_code: str = "",
 ) -> Path:
-    """Draw a teal bounding box and banner label on a VAL_ screenshot if Pillow is available."""
+    """Draw green VALIDASI banner, border, and element highlight box on a VAL_ screenshot."""
     try:
-        from PIL import Image, ImageDraw
+        from PIL import Image, ImageDraw, ImageFont
     except ImportError:
         return image_path
 
     if not image_path.exists():
         return image_path
 
-    with Image.open(image_path).convert("RGB") as img:
-        draw = ImageDraw.Draw(img)
+    with Image.open(image_path).convert("RGBA") as img:
+        w, h = img.size
+        overlay = Image.new("RGBA", (w, h), (0, 0, 0, 0))
+        draw = ImageDraw.Draw(overlay)
+
+        bw = max(6, w // 140)
+        draw.rectangle([0, 0, w - 1, h - 1], outline=(5, 150, 105, 235), width=bw)
+
         if bbox and all(k in bbox for k in ("x", "y", "width", "height")):
-            x0 = int(bbox["x"])
-            y0 = int(bbox["y"])
-            x1 = x0 + int(bbox["width"])
-            y1 = y0 + int(bbox["height"])
-            draw.rectangle([x0, y0, x1, y1], outline=(52, 208, 195), width=4)
-        banner_h = 28
-        draw.rectangle([0, 0, img.width, banner_h], fill=(11, 15, 20))
-        draw.text((10, 7), f"VAL: {label}", fill=(52, 208, 195))
-        img.save(image_path, format="PNG")
+            x1 = max(0, int(bbox["x"]) - 4)
+            y1 = max(0, int(bbox["y"]) - 4)
+            x2 = min(w - 1, int(bbox["x"] + bbox["width"]) + 4)
+            y2 = min(h - 1, int(bbox["y"] + bbox["height"]) + 4)
+            draw.rectangle(
+                [x1, y1, x2, y2],
+                fill=(16, 185, 129, 38),
+                outline=(16, 185, 129, 255),
+                width=max(5, w // 160),
+            )
+
+        bar_h = max(44, h // 32)
+        draw.rectangle([bw, bw, w - bw - 1, bw + bar_h], fill=(5, 150, 105, 225))
+        font = ImageFont.load_default()
+        txt = f"VALIDASI  |  {tc_code or 'VAL'}  ·  {label}"
+        draw.text((bw + 16, bw + max(8, (bar_h - 14) // 2)), txt, fill=(255, 255, 255, 255), font=font)
+
+        out = Image.alpha_composite(img, overlay).convert("RGB")
+        out.save(image_path, format="PNG")
     return image_path
+
+
+def _find_ffmpeg() -> str | None:
+    exe = shutil.which("ffmpeg")
+    if exe:
+        return exe
+    try:
+        import imageio_ffmpeg
+
+        return imageio_ffmpeg.get_ffmpeg_exe()
+    except Exception:
+        return None
 
 
 async def compress_video_ffmpeg(raw_video: Path, output_mp4: Path) -> Path | None:
     """Compress video to CFR 30fps yuv420p +faststart MP4 for Chrome/Safari playback."""
-    if not raw_video.exists() or shutil.which("ffmpeg") is None:
+    ffmpeg_exe = _find_ffmpeg()
+    if not raw_video.exists() or ffmpeg_exe is None:
         return None
 
     output_mp4.parent.mkdir(parents=True, exist_ok=True)
     proc = await asyncio.create_subprocess_exec(
-        "ffmpeg",
+        ffmpeg_exe,
         "-y",
         "-i",
         str(raw_video),

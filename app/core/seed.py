@@ -90,7 +90,7 @@ async def seed_default_workspace_data(db: AsyncSession, workspace: Workspace) ->
         status="active",
         priority="medium",
         target_type="web",
-        expected_result="H1 displays expected domain heading.",
+        expected_result="H1 displays mahyrAI heading.",
     )
     web_draft = Scenario(
         workspace_id=workspace.id,
@@ -111,11 +111,11 @@ async def seed_default_workspace_data(db: AsyncSession, workspace: Workspace) ->
             TestStep(workspace_id=workspace.id, scenario_id=web_tc1.id, step_order=1, keyword="open_url", target="{{base_url}}"),
             TestStep(workspace_id=workspace.id, scenario_id=web_tc1.id, step_order=2, keyword="assert_visible", target="body", is_validation=True),
             TestStep(workspace_id=workspace.id, scenario_id=web_tc1.id, step_order=3, keyword="val_screenshot", target="h1", value="Landing Heading", is_validation=True),
-            TestVar(workspace_id=workspace.id, scenario_id=web_tc1.id, env="dev", key="base_url", value="https://example.com", field_type="text"),
+            TestVar(workspace_id=workspace.id, scenario_id=web_tc1.id, env="dev", key="base_url", value="http://127.0.0.1:8000", field_type="text"),
             TestVar(workspace_id=workspace.id, scenario_id=web_tc1.id, env="dev", key="record_video", value="true", field_type="checkbox"),
             TestStep(workspace_id=workspace.id, scenario_id=web_tc2.id, step_order=1, keyword="open_url", target="{{base_url}}"),
-            TestStep(workspace_id=workspace.id, scenario_id=web_tc2.id, step_order=2, keyword="assert_text", target="h1", value="Example Domain", is_validation=True),
-            TestVar(workspace_id=workspace.id, scenario_id=web_tc2.id, env="dev", key="base_url", value="https://example.com", field_type="text"),
+            TestStep(workspace_id=workspace.id, scenario_id=web_tc2.id, step_order=2, keyword="assert_text", target="h1", value="mahyrAI", is_validation=True),
+            TestVar(workspace_id=workspace.id, scenario_id=web_tc2.id, env="dev", key="base_url", value="http://127.0.0.1:8000", field_type="text"),
             TestStep(workspace_id=workspace.id, scenario_id=web_draft.id, step_order=1, keyword="open_url", target="{{base_url}}"),
             TestStep(workspace_id=workspace.id, scenario_id=web_draft.id, step_order=2, keyword="assert_visible", target="h1"),
         ]

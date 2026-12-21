@@ -116,7 +116,7 @@ class WebPlaywrightAdapter:
             bbox = None
             if resolved_target:
                 try:
-                    bbox = await page.locator(resolved_target).first.bounding_box()
+                    bbox = await page.locator(resolved_target).first.bounding_box(timeout=3000)
                 except Exception:
                     bbox = None
             await page.screenshot(path=str(raw_path))
