@@ -2,8 +2,11 @@
 
 from contextlib import asynccontextmanager
 from collections.abc import AsyncIterator
+from pathlib import Path
 
 from fastapi import FastAPI
+from fastapi.responses import FileResponse
+from fastapi.staticfiles import StaticFiles
 
 from app.api.evidence import router as evidence_router
 from app.api.health import router as health_router
@@ -45,6 +48,15 @@ def create_app() -> FastAPI:
     application.include_router(scenarios_router)
     application.include_router(runner_router)
     application.include_router(evidence_router)
+
+    frontend_dir = Path(__file__).resolve().parent.parent / "frontend"
+    if frontend_dir.exists():
+        application.mount("/static", StaticFiles(directory=str(frontend_dir)), name="static")
+
+        @application.get("/", include_in_schema=False)
+        async def serve_index() -> FileResponse:
+            return FileResponse(frontend_dir / "index.html")
+
     return application
 
 

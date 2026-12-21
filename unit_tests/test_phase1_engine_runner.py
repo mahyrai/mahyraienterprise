@@ -231,3 +231,7 @@ async def test_crud_and_range_206_streaming(phase1_env, monkeypatch) -> None:
             assert range_resp.status_code == 206
             assert range_resp.headers["content-range"] == "bytes 4-9/16"
             assert range_resp.content == b"456789"
+
+            ui_resp = await client.get("/")
+            assert ui_resp.status_code == 200
+            assert "mahyrAI" in ui_resp.text

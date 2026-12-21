@@ -2,7 +2,7 @@
 
 from typing import TypeVar
 
-from fastapi import Depends, Header, HTTPException, status
+from fastapi import Depends, Header, HTTPException, Query, status
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -35,11 +35,13 @@ async def ensure_default_workspace(db: AsyncSession) -> Workspace:
 
 async def resolve_workspace(
     x_workspace: str | None = Header(default=None, alias="X-Workspace"),
+    ws: str | None = Query(default=None),
     db: AsyncSession = Depends(get_db),
 ) -> Workspace:
     """Single choke point resolving the active tenant workspace for every request."""
     settings = get_settings()
-    slug = (x_workspace or settings.default_workspace_slug).strip()
+    explicit = x_workspace if x_workspace is not None else ws
+    slug = (explicit or settings.default_workspace_slug).strip()
     if not slug:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
@@ -49,7 +51,7 @@ async def resolve_workspace(
     result = await db.execute(select(Workspace).where(Workspace.slug == slug))
     workspace = result.scalar_one_or_none()
     if workspace is None:
-        if x_workspace is None:
+        if explicit is None:
             return await ensure_default_workspace(db)
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,

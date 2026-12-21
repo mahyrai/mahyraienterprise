@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>mahyrAI Enterprise — QA Automation & AI Harness</title>
+  <link rel="stylesheet" href="/static/css/theme.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand-mark">mAI</span>
+      <span class="brand-name">mahyrAI</span>
+      <span class="badge-env">enterprise</span>
+    </div>
+    <nav class="nav-tabs">
+      <button class="nav-btn active" data-view="scenarios">Scenarios</button>
+      <button class="nav-btn" data-view="runner">Runner</button>
+    </nav>
+    <div class="topbar-right">
+      <label class="ws-label">Workspace
+        <input id="ws-input" type="text" value="default" aria-label="Workspace" />
+      </label>
+      <span id="health-pill" class="pill pill-muted">checking...</span>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- Scenarios & Suites View -->
+    <section id="view-scenarios" class="view active">
+      <div class="toolbar">
+        <div id="module-tabs" class="module-tabs"></div>
+        <div class="toolbar-actions">
+          <input id="search-input" type="search" placeholder="Search code or title..." />
+          <select id="status-filter">
+            <option value="">All Status</option>
+            <option value="draft">draft</option>
+            <option value="active">active</option>
+            <option value="disabled">disabled</option>
+          </select>
+          <button id="btn-new-module" class="btn btn-secondary">+ Module</button>
+          <button id="btn-new-scenario" class="btn btn-primary">+ Scenario</button>
+        </div>
+      </div>
+
+      <div class="panel">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>Code</th>
+              <th>Title</th>
+              <th>Type</th>
+              <th>Target</th>
+              <th>Status</th>
+              <th>Trust</th>
+              <th>Actions</th>
+            </tr>
+          </thead>
+          <tbody id="scenarios-tbody"></tbody>
+        </table>
+      </div>
+
+      <!-- Inline Expandable Drawer -->
+      <div id="scenario-drawer" class="drawer hidden">
+        <div class="drawer-header">
+          <h2 id="drawer-title">Scenario Detail</h2>
+          <div class="drawer-actions">
+            <button id="btn-approve-tc" class="btn btn-secondary">Approve (Active)</button>
+            <button id="btn-open-runner" class="btn btn-primary">Open in Runner</button>
+            <button id="btn-close-drawer" class="btn btn-ghost">Close</button>
+          </div>
+        </div>
+        <div class="drawer-grid">
+          <div class="drawer-col">
+            <h3>Steps (JSON Keywords)</h3>
+            <textarea id="edit-steps" rows="10" spellcheck="false"></textarea>
+            <button id="btn-save-steps" class="btn btn-secondary">Save Steps</button>
+          </div>
+          <div class="drawer-col">
+            <h3>Test Data (Vars)</h3>
+            <textarea id="edit-vars" rows="10" spellcheck="false"></textarea>
+            <button id="btn-save-vars" class="btn btn-secondary">Save Vars</button>
+          </div>
+          <div class="drawer-col">
+            <h3>Expected Result</h3>
+            <textarea id="edit-expected" rows="10"></textarea>
+            <button id="btn-save-expected" class="btn btn-secondary">Save Expected</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Dedicated 2-Pane Runner View -->
+    <section id="view-runner" class="view">
+      <div class="toolbar">
+        <div class="runner-controls">
+          <select id="runner-scenario-select"></select>
+          <select id="runner-env-select">
+            <option value="dev">dev</option>
+            <option value="stg">stg</option>
+          </select>
+          <input id="runner-vars-override" type="text" placeholder='Overrides JSON e.g. {"base":"https://..."}' />
+          <button id="btn-trigger-run" class="btn btn-primary">RUN</button>
+        </div>
+        <div id="runner-status-pill" class="pill pill-muted">idle</div>
+      </div>
+
+      <div class="runner-panes">
+        <div class="pane pane-left">
+          <h3>Execution Results</h3>
+          <ul id="runner-results-list" class="results-list"></ul>
+          <h3>Evidence &amp; Report</h3>
+          <div id="runner-evidence-list" class="evidence-list"></div>
+        </div>
+        <div class="pane pane-right">
+          <h3>Live Console (SSE)</h3>
+          <pre id="runner-console" class="console-box"></pre>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script type="module" src="/static/js/app.js"></script>
+</body>
+</html>
