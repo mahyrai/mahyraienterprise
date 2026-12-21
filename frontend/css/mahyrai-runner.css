@@ -34,7 +34,7 @@ a{color:var(--accent);text-decoration:none}a:hover{color:var(--accent-hi)}
 
 /* Glass nav */
 header{position:sticky;top:0;z-index:30;background:rgba(246,246,244,.85);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-bottom:1px solid var(--border)}
-.nav-in{max-width:100%;margin:0 auto;padding:0 24px;display:flex;align-items:center;gap:14px;height:56px}
+.nav-in{max-width:1600px;margin:0 auto;padding:0 clamp(12px,1.5vw,24px);display:flex;align-items:center;gap:14px;height:56px}
 .logo{height:30px;width:auto;flex:none}
 header h1{font-size:16px;font-weight:650;line-height:1.25}
 .tagline{display:block;font-size:10px;letter-spacing:.02em;color:var(--sub);white-space:nowrap}
@@ -72,7 +72,7 @@ button{font-family:inherit;cursor:pointer}
 .badge.a{background:var(--amber-bg);color:var(--amber)}
 
 /* Main layout — console fills remaining viewport height */
-.wrap{max-width:100%;margin:0 auto;padding:12px 20px;width:100%;display:flex;flex-direction:column;flex:1;min-height:0;overflow:hidden}
+.wrap{max-width:1600px;margin:0 auto;padding:12px clamp(12px,1.5vw,24px);width:100%;display:flex;flex-direction:column;flex:1;min-height:0;overflow:hidden}
 .section{margin-bottom:10px}
 .section:last-child{flex:1;display:flex;flex-direction:column;min-height:0;margin-bottom:0}
 .section h2{font-size:12px;font-weight:600;text-transform:uppercase;letter-spacing:.07em;color:var(--dim);margin-bottom:12px}
@@ -123,7 +123,7 @@ button{font-family:inherit;cursor:pointer}
 /* Per-TC History split pane */
 .history-pane{display:none;flex:1;min-height:0;flex-direction:row}
 .history-pane.on{display:flex}
-.history-pane .h-side{flex:0 0 38%;max-width:360px;min-width:210px;display:flex;flex-direction:column;border-right:1px solid var(--divider)}
+.history-pane .h-side{flex:0 0 clamp(210px,24vw,340px);max-width:340px;min-width:210px;display:flex;flex-direction:column;border-right:1px solid var(--divider)}
 .history-pane .h-list{flex:1;min-height:0;overflow:auto}
 .history-pane .h-pick{flex:none;padding:10px 12px;border-bottom:1px solid var(--divider)}
 .history-pane .h-pick select{width:100%}
@@ -133,7 +133,7 @@ button{font-family:inherit;cursor:pointer}
 .console-body{display:flex;flex:1;min-height:0;overflow:hidden}
 .console-main{display:flex;flex-direction:column;flex:1;min-width:0;min-height:0}
 .suite-split{display:flex;flex:1;min-height:0;overflow:hidden}
-.suite-tc-pane{display:none;flex:0 0 32%;min-width:240px;max-width:360px;flex-direction:column;border-right:1px solid var(--divider);background:var(--surface-2)}
+.suite-tc-pane{display:none;flex:0 0 clamp(220px,24vw,340px);min-width:220px;max-width:340px;flex-direction:column;border-right:1px solid var(--divider);background:var(--surface-2)}
 .suite-split.is-suite .suite-tc-pane{display:flex}
 .suite-tc-head{padding:0 12px;font-size:10.5px;font-weight:700;text-transform:uppercase;letter-spacing:.07em;color:var(--dim);border-bottom:1px solid var(--divider);display:flex;align-items:center;justify-content:space-between;height:34px}
 .suite-tc-list{flex:1;min-height:0;overflow:auto;padding:8px;display:flex;flex-direction:column;gap:6px}
@@ -196,7 +196,7 @@ button{font-family:inherit;cursor:pointer}
 .history-pane .h-meta{flex:none;padding:9px 20px;border-bottom:1px solid var(--divider);font-family:var(--mono);font-size:11.5px;color:var(--sub);display:flex;align-items:center;justify-content:space-between;gap:10px;overflow:hidden}
 .history-pane .h-log pre{padding:16px 20px}
 /* Per-run Evidence & Report side panel */
-.h-report{flex:0 0 340px;max-width:360px;min-width:250px;display:flex;
+.h-report{flex:0 0 clamp(250px,24vw,340px);max-width:340px;min-width:250px;display:flex;
   flex-direction:column;border-left:1px solid var(--divider);background:var(--surface-2);min-height:0}
 .h-report .hr-head{flex:none;display:flex;align-items:center;gap:8px;padding:11px 16px;
   border-bottom:1px solid var(--divider);font-size:11px;font-weight:700;letter-spacing:.06em;
