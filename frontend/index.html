@@ -3,122 +3,184 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>mahyrAI Enterprise — QA Automation & AI Harness</title>
+  <title>mahyrAI — Hybrid QA &amp; AI Harness</title>
+  <link rel="icon" type="image/png" href="/static/assets/favicon.png" />
   <link rel="stylesheet" href="/static/css/theme.css" />
 </head>
 <body>
   <header class="topbar">
     <div class="brand">
-      <span class="brand-mark">mAI</span>
-      <span class="brand-name">mahyrAI</span>
-      <span class="badge-env">enterprise</span>
+      <img src="/static/assets/logo-mark.png" alt="mahyrAI" class="brand-logo" />
+      <div class="brand-text">
+        <span class="brand-title">mahyrAI</span>
+        <span class="brand-tagline">Hybrid QA Automation &amp; AI Harness</span>
+      </div>
     </div>
-    <nav class="nav-tabs">
-      <button class="nav-btn active" data-view="scenarios">Scenarios</button>
-      <button class="nav-btn" data-view="runner">Runner</button>
-    </nav>
     <div class="topbar-right">
       <label class="ws-label">Workspace
-        <input id="ws-input" type="text" value="default" aria-label="Workspace" />
+        <input id="ws-input" type="text" value="default" class="mono" style="width:110px" />
       </label>
-      <span id="health-pill" class="pill pill-muted">checking...</span>
+      <span id="health-pill" class="pill pill-muted">checking</span>
+      <button id="btn-theme-toggle" class="btn btn-icon" title="Toggle Light/Dark Theme">🌙 Dark</button>
     </div>
   </header>
 
-  <main class="container">
-    <!-- Scenarios & Suites View -->
+  <div class="nav-bar">
+    <nav class="nav-tabs">
+      <button class="nav-btn active" data-view="scenarios">Scenarios</button>
+      <button class="nav-btn" data-view="runner">Runner</button>
+      <button class="nav-btn" data-view="ai">AI Assistant</button>
+    </nav>
+    <div id="module-tabs" class="toolbar-left"></div>
+  </div>
+
+  <main class="main-shell">
+    <!-- A. Test Cases & Suites Table -->
     <section id="view-scenarios" class="view active">
       <div class="toolbar">
-        <div id="module-tabs" class="module-tabs"></div>
-        <div class="toolbar-actions">
-          <input id="search-input" type="search" placeholder="Search code or title..." />
+        <div class="toolbar-left">
+          <input id="search-input" class="search-input" type="search" placeholder="Search code or title..." />
           <select id="status-filter">
             <option value="">All Status</option>
             <option value="draft">draft</option>
             <option value="active">active</option>
             <option value="disabled">disabled</option>
           </select>
-          <button id="btn-new-module" class="btn btn-secondary">+ Module</button>
+          <select id="priority-filter">
+            <option value="">All Priority</option>
+            <option value="critical">critical</option>
+            <option value="high">high</option>
+            <option value="medium">medium</option>
+            <option value="low">low</option>
+          </select>
+          <button id="btn-new-module" class="btn">+ Module</button>
           <button id="btn-new-scenario" class="btn btn-primary">+ Scenario</button>
+        </div>
+        <div class="counters">
+          <span>Total TC: <strong id="count-total">0</strong></span>
+          <span>Ever Passed: <strong id="count-passed">0</strong></span>
         </div>
       </div>
 
-      <div class="panel">
+      <div class="table-wrap">
         <table class="data-table">
           <thead>
             <tr>
-              <th>Code</th>
-              <th>Title</th>
-              <th>Type</th>
-              <th>Target</th>
-              <th>Status</th>
-              <th>Trust</th>
-              <th>Actions</th>
+              <th style="width:44px"></th>
+              <th style="width:40px">#</th>
+              <th>Scenario / Suite</th>
+              <th style="width:120px">Actions</th>
             </tr>
           </thead>
           <tbody id="scenarios-tbody"></tbody>
         </table>
       </div>
-
-      <!-- Inline Expandable Drawer -->
-      <div id="scenario-drawer" class="drawer hidden">
-        <div class="drawer-header">
-          <h2 id="drawer-title">Scenario Detail</h2>
-          <div class="drawer-actions">
-            <button id="btn-approve-tc" class="btn btn-secondary">Approve (Active)</button>
-            <button id="btn-open-runner" class="btn btn-primary">Open in Runner</button>
-            <button id="btn-close-drawer" class="btn btn-ghost">Close</button>
-          </div>
-        </div>
-        <div class="drawer-grid">
-          <div class="drawer-col">
-            <h3>Steps (JSON Keywords)</h3>
-            <textarea id="edit-steps" rows="10" spellcheck="false"></textarea>
-            <button id="btn-save-steps" class="btn btn-secondary">Save Steps</button>
-          </div>
-          <div class="drawer-col">
-            <h3>Test Data (Vars)</h3>
-            <textarea id="edit-vars" rows="10" spellcheck="false"></textarea>
-            <button id="btn-save-vars" class="btn btn-secondary">Save Vars</button>
-          </div>
-          <div class="drawer-col">
-            <h3>Expected Result</h3>
-            <textarea id="edit-expected" rows="10"></textarea>
-            <button id="btn-save-expected" class="btn btn-secondary">Save Expected</button>
-          </div>
-        </div>
-      </div>
     </section>
 
-    <!-- Dedicated 2-Pane Runner View -->
+    <!-- B. Dedicated Runner Page -->
     <section id="view-runner" class="view">
-      <div class="toolbar">
-        <div class="runner-controls">
-          <select id="runner-scenario-select"></select>
+      <div class="focus-card">
+        <div class="focus-meta">
+          <div class="focus-title">
+            <span id="runner-target-title">Select a Scenario or Suite</span>
+            <span id="runner-target-code" class="mono muted"></span>
+            <span id="runner-target-tag" class="pill pill-muted hidden"></span>
+          </div>
+          <div class="muted" style="font-size:12px" id="runner-target-sub">Choose a target from Scenarios or the picker.</div>
+        </div>
+        <div class="focus-actions">
+          <select id="runner-scenario-select" style="max-width:240px"></select>
           <select id="runner-env-select">
             <option value="dev">dev</option>
             <option value="stg">stg</option>
           </select>
-          <input id="runner-vars-override" type="text" placeholder='Overrides JSON e.g. {"base":"https://..."}' />
-          <button id="btn-trigger-run" class="btn btn-primary">RUN</button>
+          <select id="runner-device-select" class="mono">
+            <option value="api-httpx">● api / httpx</option>
+            <option value="web-chromium">● web / chromium (headless)</option>
+            <option value="web-firefox">● web / firefox (headless)</option>
+          </select>
+          <input id="runner-vars-override" class="mono" type="text" placeholder='{"base":"https://..."}' style="width:170px" />
+          <button id="btn-email-ack" class="btn">Email ACK</button>
+          <button id="btn-trigger-run" class="btn btn-primary">▶ RUN</button>
         </div>
-        <div id="runner-status-pill" class="pill pill-muted">idle</div>
       </div>
 
-      <div class="runner-panes">
-        <div class="pane pane-left">
-          <h3>Execution Results</h3>
-          <ul id="runner-results-list" class="results-list"></ul>
-          <h3>Evidence &amp; Report</h3>
-          <div id="runner-evidence-list" class="evidence-list"></div>
+      <div class="subtabs">
+        <button class="subtab-btn active" data-subtab="console">Console</button>
+        <button class="subtab-btn" data-subtab="history">History</button>
+      </div>
+
+      <div class="runner-body">
+        <!-- Console Tab (2-Pane Suite Runner) -->
+        <div id="subtab-console" class="runner-pane-tab active">
+          <aside id="suite-sidebar" class="suite-sidebar hidden"></aside>
+          <div class="console-wrap">
+            <pre id="runner-console" class="console-box"></pre>
+            <div id="suite-detail-overlay" class="overlay-drawer hidden">
+              <div class="toolbar">
+                <strong id="overlay-tc-title">TC Detail</strong>
+                <button id="btn-close-overlay" class="btn btn-icon">✕ Close</button>
+              </div>
+              <div id="overlay-pop-grid" class="pop-grid"></div>
+            </div>
+          </div>
         </div>
-        <div class="pane pane-right">
-          <h3>Live Console (SSE)</h3>
-          <pre id="runner-console" class="console-box"></pre>
+
+        <!-- History & Evidence Tab -->
+        <div id="subtab-history" class="runner-pane-tab">
+          <aside id="history-sidebar" class="history-sidebar"></aside>
+          <div id="history-detail" class="history-detail">
+            <div class="muted">Select a run from the left to inspect logs, video, and VAL_ screenshots.</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- C. AI Assistant Workspace (Phase 2 Ready Shell) -->
+    <section id="view-ai" class="view">
+      <div class="ai-grid">
+        <aside class="ai-sidebar">
+          <div class="toolbar">
+            <strong>Sessions</strong>
+            <button class="btn btn-icon" disabled>+</button>
+          </div>
+          <div class="muted" style="font-size:12px">AI Harness (Two-Stage Draft Authoring &amp; Run-Context Debugging) activates in Phase 2.</div>
+        </aside>
+        <div class="ai-chat">
+          <div class="muted">No active AI session yet. Phase 2 will connect multi-turn chat, media upload, and 1-click failed run context injection here.</div>
+          <div style="display:flex;gap:8px">
+            <textarea rows="2" style="flex:1" placeholder="Ask mahyrAI to draft a Test Case or debug a failed run (Phase 2)..." disabled></textarea>
+            <button class="btn btn-primary" disabled>Send</button>
+          </div>
         </div>
       </div>
     </section>
   </main>
+
+  <!-- Email ACK / Report Preview Modal -->
+  <div id="ack-modal" class="modal-backdrop hidden">
+    <div class="modal-card">
+      <div class="modal-header">
+        <strong>Email ACK &amp; Standalone Report Preview</strong>
+        <div style="display:flex;gap:8px">
+          <button id="btn-copy-ack-link" class="btn btn-icon">Copy Report URL</button>
+          <button id="btn-close-ack" class="btn btn-icon">✕</button>
+        </div>
+      </div>
+      <iframe id="ack-iframe" class="modal-iframe"></iframe>
+    </div>
+  </div>
+
+  <!-- Lightbox Modal -->
+  <div id="lightbox-modal" class="modal-backdrop hidden">
+    <div class="modal-card" style="max-width:900px;padding:12px">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
+        <strong id="lightbox-caption">Evidence</strong>
+        <button id="btn-close-lightbox" class="btn btn-icon">✕</button>
+      </div>
+      <img id="lightbox-img" src="" alt="Evidence" style="max-width:100%;max-height:78vh;object-fit:contain" />
+    </div>
+  </div>
 
   <script type="module" src="/static/js/app.js"></script>
 </body>

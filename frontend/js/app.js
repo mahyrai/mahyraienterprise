@@ -1,6 +1,22 @@
 import { apiFetch } from "./api.js";
-import { initRunnerHandlers } from "./runner.js";
+import { initRunnerHandlers, selectRunnerTarget, setRunnerScenarios } from "./runner.js";
 import { initScenarioHandlers, loadModulesAndScenarios } from "./scenarios.js";
+
+function initTheme() {
+  const saved = localStorage.getItem("mahyrai-theme") || "light";
+  const btn = document.getElementById("btn-theme-toggle");
+  const apply = (theme) => {
+    if (theme === "dark") document.documentElement.setAttribute("data-theme", "dark");
+    else document.documentElement.removeAttribute("data-theme");
+    btn.textContent = theme === "dark" ? "☀ Light" : "🌙 Dark";
+    localStorage.setItem("mahyrai-theme", theme);
+  };
+  apply(saved);
+  btn.onclick = () => {
+    const isDark = document.documentElement.getAttribute("data-theme") === "dark";
+    apply(isDark ? "light" : "dark");
+  };
+}
 
 function switchView(viewName) {
   document.querySelectorAll(".nav-btn").forEach((btn) => {
@@ -11,10 +27,9 @@ function switchView(viewName) {
   });
 }
 
-function openInRunner(scenarioId) {
+function openInRunner(scenario) {
   switchView("runner");
-  const sel = document.getElementById("runner-scenario-select");
-  if (scenarioId) sel.value = scenarioId;
+  if (scenario) selectRunnerTarget(scenario);
 }
 
 async function checkHealth() {
@@ -33,7 +48,8 @@ document.querySelectorAll(".nav-btn").forEach((btn) => {
   btn.onclick = () => switchView(btn.dataset.view);
 });
 
+initTheme();
 initScenarioHandlers(openInRunner);
 initRunnerHandlers();
 checkHealth();
-loadModulesAndScenarios(openInRunner);
+loadModulesAndScenarios(openInRunner).then(setRunnerScenarios);
