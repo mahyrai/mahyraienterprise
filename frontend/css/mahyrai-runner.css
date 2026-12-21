@@ -1,4 +1,5 @@
 /* mahyrAI — Full Runner & Evidence Stylesheet (Light + Dark, exact visual parity) */
+@import url('https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,400..800&family=JetBrains+Mono:wght@500;600&display=swap');
 
 :root {
   --bg:#f6f6f4; --card:#fff; --ink:#131316; --sub:#646468; --dim:#98989c;
