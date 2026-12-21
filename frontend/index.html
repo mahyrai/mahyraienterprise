@@ -1,189 +1,129 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>mahyrAI — Hybrid QA &amp; AI Harness</title>
+  <title>mahyrAI — Hybrid QA Automation &amp; AI Harness</title>
   <link rel="icon" type="image/png" href="/static/assets/favicon.png" />
-  <link rel="stylesheet" href="/static/css/mahyrai-tokens.css" />
-  <link rel="stylesheet" href="/static/css/dashboard.css" />
-  <link rel="stylesheet" href="/static/css/theme.css" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,400..800&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/static/css/mahyrai-dashboard.css" />
 </head>
-<body>
-  <header class="topbar">
-    <div class="brand">
-      <img src="/static/assets/logo-mark.png" alt="mahyrAI" class="brand-logo" />
-      <div class="brand-text">
-        <span class="brand-title">mahyrAI</span>
-        <span class="brand-tagline">Hybrid QA Automation &amp; AI Harness</span>
+<body class="tab-module-active">
+  <header>
+    <div class="header-in">
+      <img class="logo" src="/static/assets/logo-mark.png" alt="mahyrAI" />
+      <div class="title">
+        <h1>mahyrAI</h1>
+        <span class="tagline">Hybrid QA Automation &amp; AI Harness</span>
       </div>
-    </div>
-    <div class="topbar-right">
-      <label class="ws-label">Workspace
-        <input id="ws-input" type="text" value="default" class="mono" style="width:110px" />
-      </label>
-      <span id="health-pill" class="pill pill-muted">checking</span>
-      <button id="btn-theme-toggle" class="btn btn-icon" title="Toggle Light/Dark Theme">🌙 Dark</button>
+      <span class="copyright">
+        Workspace:
+        <input id="ws-input" type="text" value="default" style="border:none;background:transparent;color:inherit;font:inherit;width:84px;padding:0 2px" />
+      </span>
+      <button type="button" class="theme-btn" id="themeToggle" title="Toggle Light / Dark theme" aria-label="Toggle Light / Dark theme" style="margin-left:10px"></button>
     </div>
   </header>
 
-  <div class="nav-bar">
-    <nav class="nav-tabs">
-      <button class="nav-btn active" data-view="scenarios">Scenarios</button>
-      <button class="nav-btn" data-view="runner">Runner</button>
-      <button class="nav-btn" data-view="ai">AI Assistant</button>
-    </nav>
-    <div id="module-tabs" class="toolbar-left"></div>
-  </div>
+  <nav>
+    <div class="nav-tabs" id="navTabs"></div>
+    <div class="spacer"></div>
+    <button type="button" class="btn ghost" id="btnNewModule" style="height:28px;font-size:12px">+ Module</button>
+    <button type="button" class="btn" id="btnNewScenario" style="height:28px;font-size:12px">+ Scenario</button>
+  </nav>
 
-  <main class="main-shell">
-    <!-- A. Test Cases & Suites Table -->
-    <section id="view-scenarios" class="view active">
-      <div class="toolbar">
-        <div class="toolbar-left">
-          <input id="search-input" class="search-input" type="search" placeholder="Search code or title..." />
-          <select id="status-filter">
-            <option value="">All Status</option>
-            <option value="draft">draft</option>
-            <option value="active">active</option>
-            <option value="disabled">disabled</option>
-          </select>
-          <select id="priority-filter">
-            <option value="">All Priority</option>
-            <option value="critical">critical</option>
-            <option value="high">high</option>
-            <option value="medium">medium</option>
-            <option value="low">low</option>
-          </select>
-          <button id="btn-new-module" class="btn">+ Module</button>
-          <button id="btn-new-scenario" class="btn btn-primary">+ Scenario</button>
+  <div class="layout">
+    <section id="tab-module" class="tab active">
+      <div class="sc-col">
+        <div class="sc-card sc-tablecard">
+          <div class="sc-tablescroll">
+            <table class="sc-table">
+              <thead>
+                <tr>
+                  <th class="col-chk"></th>
+                  <th class="col-num">#</th>
+                  <th>Scenario</th>
+                  <th class="col-act" style="white-space:nowrap">
+                    <div class="sc-act-head">
+                      <span id="modSearchWrap"><input type="search" id="modSearch" placeholder="Search TC…" /></span>
+                      <button type="button" class="sc-sbtn" id="modSearchBtn" title="Search TC">
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                          <circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>
+                        </svg>
+                      </button>
+                      <span>Action</span>
+                    </div>
+                  </th>
+                </tr>
+              </thead>
+              <tbody id="scenarios-tbody"></tbody>
+            </table>
+          </div>
+          <div class="sc-foot">
+            <span id="sc-summary">Showing 0 Suites · 0 TCs</span>
+            <span class="sc-runstatus" id="sc-health">Checking…</span>
+          </div>
         </div>
-        <div class="counters">
-          <span>Total TC: <strong id="count-total">0</strong></span>
-          <span>Ever Passed: <strong id="count-passed">0</strong></span>
-        </div>
-      </div>
-
-      <div class="table-wrap">
-        <table class="data-table">
-          <thead>
-            <tr>
-              <th style="width:44px"></th>
-              <th style="width:40px">#</th>
-              <th>Scenario / Suite</th>
-              <th style="width:120px">Actions</th>
-            </tr>
-          </thead>
-          <tbody id="scenarios-tbody"></tbody>
-        </table>
       </div>
     </section>
 
-    <!-- B. Dedicated Runner Page -->
-    <section id="view-runner" class="view">
-      <div class="focus-card">
-        <div class="focus-meta">
-          <div class="focus-title">
-            <span id="runner-target-title">Select a Scenario or Suite</span>
-            <span id="runner-target-code" class="mono muted"></span>
-            <span id="runner-target-tag" class="pill pill-muted hidden"></span>
+    <section id="tab-ai" class="tab">
+      <div class="grid" id="aiGrid">
+        <div class="card">
+          <div class="card-head">
+            <div style="display:flex;align-items:center;gap:8px">
+              <button type="button" class="side-toggle" id="aiSideToggle" title="Hide session history">☰</button>
+              <h2>AI Sessions</h2>
+            </div>
+            <button class="btn ghost" title="New session (Phase 2)" disabled style="height:26px;font-size:15px;line-height:1;padding:0 11px;color:var(--brand);background:var(--surface-2);border:1px solid var(--border)">+</button>
           </div>
-          <div class="muted" style="font-size:12px" id="runner-target-sub">Choose a target from Scenarios or the picker.</div>
-        </div>
-        <div class="focus-actions">
-          <select id="runner-scenario-select" style="max-width:240px"></select>
-          <select id="runner-env-select">
-            <option value="dev">dev</option>
-            <option value="stg">stg</option>
-          </select>
-          <select id="runner-device-select" class="mono">
-            <option value="api-httpx">● api / httpx</option>
-            <option value="web-chromium">● web / chromium (headless)</option>
-            <option value="web-firefox">● web / firefox (headless)</option>
-          </select>
-          <input id="runner-vars-override" class="mono" type="text" placeholder='{"base":"https://..."}' style="width:170px" />
-          <button id="btn-email-ack" class="btn">Email ACK</button>
-          <button id="btn-trigger-run" class="btn btn-primary">▶ RUN</button>
-        </div>
-      </div>
-
-      <div class="subtabs">
-        <button class="subtab-btn active" data-subtab="console">Console</button>
-        <button class="subtab-btn" data-subtab="history">History</button>
-      </div>
-
-      <div class="runner-body">
-        <!-- Console Tab (2-Pane Suite Runner) -->
-        <div id="subtab-console" class="runner-pane-tab active">
-          <aside id="suite-sidebar" class="suite-sidebar hidden"></aside>
-          <div class="console-wrap">
-            <pre id="runner-console" class="console-box"></pre>
-            <div id="suite-detail-overlay" class="overlay-drawer hidden">
-              <div class="toolbar">
-                <strong id="overlay-tc-title">TC Detail</strong>
-                <button id="btn-close-overlay" class="btn btn-icon">✕ Close</button>
-              </div>
-              <div id="overlay-pop-grid" class="pop-grid"></div>
+          <div class="list">
+            <div class="item">
+              <span class="dot"></span>
+              <span class="name muted">AI Harness activates in Phase 2</span>
             </div>
           </div>
         </div>
-
-        <!-- History & Evidence Tab -->
-        <div id="subtab-history" class="runner-pane-tab">
-          <aside id="history-sidebar" class="history-sidebar"></aside>
-          <div id="history-detail" class="history-detail">
-            <div class="muted">Select a run from the left to inspect logs, video, and VAL_ screenshots.</div>
+        <div class="card">
+          <div class="card-head">
+            <div style="display:flex;align-items:center;gap:8px;min-width:0;flex:1">
+              <button type="button" class="side-toggle side-toggle-chat" id="aiSideToggleChat" title="Show session history">☰</button>
+              <h2>Chat</h2>
+              <span style="font-size:12.5px;font-weight:600;color:var(--text)">Two-Stage Draft Authoring</span>
+            </div>
+            <span class="hint" style="font-weight:700;color:var(--muted)">Phase 2</span>
+          </div>
+          <div class="chat">
+            <div class="msg ai"><b>AI Harness (Phase 2)</b> — Multi-turn chat, media upload, 1-click failed run context injection, and Draft Test Case generation will connect here.</div>
+          </div>
+          <div class="composer">
+            <textarea placeholder="Describe a requirement or paste a failed run… (Phase 2)" disabled></textarea>
+            <button class="btn" disabled>Send ➤</button>
           </div>
         </div>
       </div>
     </section>
 
-    <!-- C. AI Assistant Workspace (Phase 2 Ready Shell) -->
-    <section id="view-ai" class="view">
-      <div class="ai-grid">
-        <aside class="ai-sidebar">
-          <div class="toolbar">
-            <strong>Sessions</strong>
-            <button class="btn btn-icon" disabled>+</button>
-          </div>
-          <div class="muted" style="font-size:12px">AI Harness (Two-Stage Draft Authoring &amp; Run-Context Debugging) activates in Phase 2.</div>
-        </aside>
-        <div class="ai-chat">
-          <div class="muted">No active AI session yet. Phase 2 will connect multi-turn chat, media upload, and 1-click failed run context injection here.</div>
-          <div style="display:flex;gap:8px">
-            <textarea rows="2" style="flex:1" placeholder="Ask mahyrAI to draft a Test Case or debug a failed run (Phase 2)..." disabled></textarea>
-            <button class="btn btn-primary" disabled>Send</button>
-          </div>
+    <section id="tab-config" class="tab">
+      <div class="grid">
+        <div class="card">
+          <div class="card-head"><h2>Capabilities &amp; Environments</h2></div>
+          <textarea id="capsEditor" spellcheck="false" readonly>{
+  "web_chrome": { "platform": "web", "browser": "chromium", "headless": true },
+  "web_firefox": { "platform": "web", "browser": "firefox", "headless": true },
+  "api_httpx": { "platform": "api" }
+}</textarea>
+        </div>
+        <div class="card">
+          <div class="card-head"><h2>Sideload Packages (.apk / .ipa)</h2></div>
+          <div class="apk-list"><div class="apk-empty">Mobile DeviceProvider &amp; Sideload Manager activate in Phase 3.</div></div>
         </div>
       </div>
     </section>
-  </main>
-
-  <!-- Email ACK / Report Preview Modal -->
-  <div id="ack-modal" class="modal-backdrop hidden">
-    <div class="modal-card">
-      <div class="modal-header">
-        <strong>Email ACK &amp; Standalone Report Preview</strong>
-        <div style="display:flex;gap:8px">
-          <button id="btn-copy-ack-link" class="btn btn-icon">Copy Report URL</button>
-          <button id="btn-close-ack" class="btn btn-icon">✕</button>
-        </div>
-      </div>
-      <iframe id="ack-iframe" class="modal-iframe"></iframe>
-    </div>
   </div>
 
-  <!-- Lightbox Modal -->
-  <div id="lightbox-modal" class="modal-backdrop hidden">
-    <div class="modal-card" style="max-width:900px;padding:12px">
-      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
-        <strong id="lightbox-caption">Evidence</strong>
-        <button id="btn-close-lightbox" class="btn btn-icon">✕</button>
-      </div>
-      <img id="lightbox-img" src="" alt="Evidence" style="max-width:100%;max-height:78vh;object-fit:contain" />
-    </div>
-  </div>
-
+  <div id="toast"></div>
   <script type="module" src="/static/js/app.js"></script>
 </body>
 </html>

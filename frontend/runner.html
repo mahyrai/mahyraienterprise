@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>mahyrAI — Runner</title>
+  <link rel="icon" type="image/png" href="/static/assets/favicon.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,400..800&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/static/css/mahyrai-runner.css" />
+</head>
+<body>
+  <header>
+    <div class="nav-in">
+      <a href="/" style="display:inline-flex;align-items:center;gap:10px;color:inherit">
+        <img class="logo" src="/static/assets/logo-mark.png" alt="mahyrAI" />
+        <div class="title">
+          <h1>mahyrAI</h1>
+          <span class="tagline">Hybrid QA Automation &amp; AI Harness</span>
+        </div>
+      </a>
+      <span class="copyright" id="runnerWsLabel">Workspace: default</span>
+      <div class="dev" style="margin-left:14px">
+        <span class="dev-dot on" id="devDot"></span>
+        <div class="dev-pick-wrap">
+          <button type="button" class="dev-pick-btn" id="devPickBtn" aria-expanded="false">
+            <span id="devPickLabel">API / httpx</span>
+            <span class="dev-pick-chev">▾</span>
+          </button>
+          <div class="dev-pick-menu" id="devMenu">
+            <button type="button" class="dev-pick-item active" data-target="api">
+              <span class="dev-pick-meta"><span class="dev-pick-model">API / httpx</span><span class="dev-pick-serial">api:httpx</span></span>
+              <span class="dev-pick-chk">✓</span>
+            </button>
+            <button type="button" class="dev-pick-item" data-target="web">
+              <span class="dev-pick-meta"><span class="dev-pick-model">Chrome Headless</span><span class="dev-pick-serial">web:chromium</span></span>
+            </button>
+          </div>
+        </div>
+        <select id="runnerEnvSelect" style="padding:4px 8px;font-size:12px">
+          <option value="dev">dev</option>
+          <option value="stg">stg</option>
+        </select>
+        <button type="button" class="theme-btn" id="themeToggle" title="Toggle Light / Dark theme"></button>
+      </div>
+    </div>
+  </header>
+
+  <div class="wrap">
+    <div class="section">
+      <div class="tc-list">
+        <div class="tc-item">
+          <div class="info">
+            <div class="code" id="runnerTargetCode">LOADING…</div>
+            <div class="title" id="runnerTargetTitle">Select a Scenario or Suite</div>
+            <div class="tags" id="runnerTargetTags"></div>
+          </div>
+          <select id="runnerScenarioSelect" style="max-width:240px"></select>
+          <button type="button" class="btn-share" id="btnShare" title="Copy Runner Link">🔗</button>
+          <button type="button" class="btn-ack" id="btnAck">Email ACK</button>
+          <button type="button" class="btn-run" id="btnRun"><span class="bdot"></span><span id="btnRunLabel">▶ RUN</span></button>
+        </div>
+      </div>
+    </div>
+
+    <div class="section">
+      <div class="data-box">
+        <div class="data-fields" id="dataFields"></div>
+      </div>
+    </div>
+
+    <div class="section">
+      <div class="console">
+        <div class="c-head">
+          <button class="tab-btn active" id="tabConsole">Console</button>
+          <button class="tab-btn" id="tabHistory">History</button>
+          <button type="button" class="btn-ai" style="margin-left:auto" id="btnTroubleshoot">🧪 Troubleshoot with AI</button>
+          <span class="c-status" id="runnerStatusText">READY</span>
+        </div>
+        <div class="console-body">
+          <div class="console-main">
+            <div class="suite-split" id="suiteSplit">
+              <aside class="suite-tc-pane">
+                <div class="suite-tc-head"><span>Test Cases in Suite</span><span id="suiteCount">0</span></div>
+                <div class="suite-tc-list" id="suiteTcList"></div>
+              </aside>
+              <div class="suite-console-wrap">
+                <pre id="consoleLog"></pre>
+                <div class="suite-tc-drawer" id="suiteTcDrawer">
+                  <div class="suite-tc-drawer-head">
+                    <span class="suite-tc-drawer-title" id="drawerTitle">Test Case Details</span>
+                    <button type="button" class="suite-tc-drawer-close" id="btnCloseDrawer">✕ Close</button>
+                  </div>
+                  <div class="suite-tc-drawer-body" id="drawerBody"></div>
+                </div>
+              </div>
+            </div>
+
+            <div class="history-pane" id="historyPane">
+              <div class="h-side">
+                <div class="h-list" id="historyList"></div>
+              </div>
+              <div class="h-log">
+                <div class="h-meta" id="historyMeta"><span>Select a run</span></div>
+                <div class="term" id="historyLog" style="padding:16px 20px;overflow:auto;flex:1"></div>
+              </div>
+            </div>
+          </div>
+
+          <aside class="ai-side" id="runnerAiSide">
+            <div class="ai-side-head">
+              <span>🧪 Troubleshoot</span>
+              <span style="font-family:var(--mono);font-size:10.5px;color:var(--sub);margin-left:auto">Phase 2</span>
+              <button type="button" id="btnCloseAiSide" style="border:none;background:none;color:var(--sub);cursor:pointer;font-size:15px">×</button>
+            </div>
+            <div class="ai-side-chat">
+              <div class="ai-msg a">One-click failed run context debugging activates in Phase 2.</div>
+            </div>
+          </aside>
+
+          <aside class="h-report is-web" id="historyReport" style="display:none">
+            <div class="hr-head">Report <span class="hr-badge" id="hrBadge">0 evidence</span><button type="button" class="hr-toggle" id="hrToggle">−</button></div>
+            <div class="hr-body" id="hrBody"></div>
+          </aside>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="ack-backdrop" id="ackBackdrop">
+    <div class="ack-modal">
+      <div class="ack-mhead">
+        <h3>Preview Email ACK</h3>
+        <div class="ack-macts">
+          <button type="button" class="ack-btn" id="btnCopyAck">Copy Report URL</button>
+          <button type="button" class="ack-btn" id="btnCloseAck">✕</button>
+        </div>
+      </div>
+      <iframe class="ack-mbody" id="ackIframe" style="border:none;padding:0;min-height:420px"></iframe>
+    </div>
+  </div>
+
+  <div class="imgbox" id="imgLightbox"><img id="lightboxImg" src="" alt="Evidence" /></div>
+
+  <script type="module" src="/static/js/runner.js"></script>
+</body>
+</html>

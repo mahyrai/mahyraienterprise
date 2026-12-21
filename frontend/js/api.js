@@ -1,5 +1,8 @@
 export function getWorkspace() {
-  return document.getElementById("ws-input").value.trim() || "default";
+  const input = document.getElementById("ws-input");
+  if (input && input.value.trim()) return input.value.trim();
+  const params = new URLSearchParams(location.search);
+  return (params.get("ws") || "default").trim();
 }
 
 export async function apiFetch(path, options = {}) {

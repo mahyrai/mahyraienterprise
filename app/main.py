@@ -57,6 +57,10 @@ def create_app() -> FastAPI:
         async def serve_index() -> FileResponse:
             return FileResponse(frontend_dir / "index.html")
 
+        @application.get("/runner", include_in_schema=False)
+        async def serve_runner() -> FileResponse:
+            return FileResponse(frontend_dir / "runner.html")
+
     return application
 
 

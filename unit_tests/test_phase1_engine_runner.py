@@ -235,3 +235,7 @@ async def test_crud_and_range_206_streaming(phase1_env, monkeypatch) -> None:
             ui_resp = await client.get("/")
             assert ui_resp.status_code == 200
             assert "mahyrAI" in ui_resp.text
+
+            runner_ui_resp = await client.get("/runner")
+            assert runner_ui_resp.status_code == 200
+            assert "mahyrAI" in runner_ui_resp.text

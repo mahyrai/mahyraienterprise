@@ -1,197 +1,218 @@
-import { apiFetch } from "./api.js";
+import { apiFetch, getWorkspace } from "./api.js";
 
-let activeModuleId = "";
 const expandedIds = new Set();
 let saveTimer = null;
 
-export async function loadModulesAndScenarios(onOpenRunner) {
-  const modules = await apiFetch("/modules");
-  const tabsEl = document.getElementById("module-tabs");
-  tabsEl.innerHTML = "";
-
-  const makeTab = (id, label) => {
-    const btn = document.createElement("button");
-    btn.className = `btn btn-icon ${activeModuleId === id ? "btn-primary" : ""}`;
-    btn.textContent = label;
-    btn.onclick = () => { activeModuleId = id; loadModulesAndScenarios(onOpenRunner); };
-    return btn;
-  };
-  tabsEl.appendChild(makeTab("", "All Modules"));
-  for (const mod of modules) tabsEl.appendChild(makeTab(mod.id, mod.name));
-
+export async function loadScenarios(moduleId = "") {
   const params = new URLSearchParams();
-  if (activeModuleId) params.set("module_id", activeModuleId);
-  const statusVal = document.getElementById("status-filter").value;
-  if (statusVal) params.set("status", statusVal);
-  const priorityVal = document.getElementById("priority-filter").value;
-  if (priorityVal) params.set("priority", priorityVal);
-  const searchVal = document.getElementById("search-input").value.trim();
-  if (searchVal) params.set("search", searchVal);
+  if (moduleId) params.set("module_id", moduleId);
+  const searchEl = document.getElementById("modSearch");
+  if (searchEl && searchEl.value.trim()) params.set("search", searchEl.value.trim());
 
   const scenarios = await apiFetch(`/scenarios?${params.toString()}`);
-  renderScenariosTable(scenarios, onOpenRunner);
+  renderScenariosTable(scenarios, moduleId);
   return scenarios;
 }
 
-function renderScenariosTable(scenarios, onOpenRunner) {
+function renderScenariosTable(scenarios, moduleId) {
   const tbody = document.getElementById("scenarios-tbody");
   tbody.innerHTML = "";
 
   const suites = scenarios.filter((s) => s.type === "suite");
-  const tcs = scenarios.filter((s) => s.type !== "suite");
+  const childBySuite = {};
+  for (const s of scenarios) {
+    if (s.suite_id) {
+      (childBySuite[s.suite_id] = childBySuite[s.suite_id] || []).push(s);
+    }
+  }
+  const standaloneTcs = scenarios.filter((s) => s.type !== "suite" && !s.suite_id);
+  const allTcs = scenarios.filter((s) => s.type !== "suite");
 
-  document.getElementById("count-total").textContent = String(tcs.length);
-  document.getElementById("count-passed").textContent = String(tcs.filter((s) => s.ever_passed).length);
+  document.getElementById("sc-summary").textContent =
+    `Showing ${suites.length} Suite${suites.length === 1 ? "" : "s"} · ${allTcs.length} TC${allTcs.length === 1 ? "" : "s"}`;
 
   let idx = 0;
-  const appendGroup = (label, items) => {
-    if (!items.length) return;
-    const grp = document.createElement("tr");
-    grp.className = "group-row";
-    grp.innerHTML = `<td colspan="4">${label} (${items.length})</td>`;
-    tbody.appendChild(grp);
 
-    for (const sc of items) {
+  if (suites.length) {
+    const sep = document.createElement("tr");
+    sep.className = "sec-sep";
+    sep.innerHTML = `<td colspan="4">Test Suites (${suites.length})</td>`;
+    tbody.appendChild(sep);
+
+    for (const suite of suites) {
       idx += 1;
-      const isExpanded = expandedIds.has(sc.id);
-      const dotClass = sc.ever_passed ? "dot-pass" : sc.status === "draft" ? "dot-warn" : "";
-      const typeBadge = sc.type === "suite" ? `<span class="pill pill-warn">SUITE</span>` : "";
-      const statusBadge = `<span class="pill ${sc.status === "active" ? "pill-pass" : sc.status === "draft" ? "pill-warn" : "pill-muted"}">${sc.status}</span>`;
-
+      const open = expandedIds.has(suite.id);
+      const children = childBySuite[suite.id] || [];
+      const dotCls = suite.ever_passed ? "passed" : "none";
       const tr = document.createElement("tr");
+      tr.className = `sc-sum sc-suite ${open ? "open" : ""}`;
       tr.innerHTML = `
-        <td><button class="btn btn-icon btn-expand">${isExpanded ? "▾" : "▸"}</button></td>
-        <td class="mono muted">${idx}</td>
-        <td>
-          <div class="tc-title-upper">${sc.title}</div>
-          <div class="tc-sub">
-            <span class="dot ${dotClass}"></span>
-            <span class="mono muted">${sc.code}</span>
-            ${typeBadge}
-            ${statusBadge}
-            <span class="pill pill-muted">${sc.target_type}</span>
+        <td class="col-chk"><button class="exp-arrow" type="button">${open ? "▾" : "▸"}</button></td>
+        <td class="col-num">${idx}</td>
+        <td class="nm">
+          <span class="dot ${dotCls}" title="${suite.ever_passed ? "Ever passed" : "Unverified"}">${suite.ever_passed ? "✓" : ""}</span>
+          <span class="sctitle">${suite.title}</span>
+          <span class="suite-pill">SUITE · ${children.length} TCs</span>
+          <span class="suite-code">${suite.code}</span>
+        </td>
+        <td class="col-act">
+          <div class="act-btns">
+            <a class="rowrun" href="/runner?scenario_id=${suite.id}&ws=${encodeURIComponent(getWorkspace())}" title="Open Runner">▶</a>
+            <span class="rowrun-slot" aria-hidden="true"></span>
           </div>
         </td>
-        <td>
-          <button class="btn btn-primary btn-icon btn-run-nav" title="Open in Runner">▶</button>
-          ${sc.status === "draft" ? `<button class="btn btn-icon btn-approve" title="Approve Draft">✓</button>` : ""}
-        </td>
       `;
-
-      tr.querySelector(".btn-expand").onclick = () => {
-        if (expandedIds.has(sc.id)) expandedIds.delete(sc.id);
-        else expandedIds.add(sc.id);
-        renderScenariosTable(scenarios, onOpenRunner);
+      tr.onclick = (e) => {
+        if (e.target.closest("a")) return;
+        if (expandedIds.has(suite.id)) expandedIds.delete(suite.id);
+        else expandedIds.add(suite.id);
+        renderScenariosTable(scenarios, moduleId);
       };
-      tr.querySelector(".btn-run-nav").onclick = () => onOpenRunner(sc);
-      const approveBtn = tr.querySelector(".btn-approve");
-      if (approveBtn) {
-        approveBtn.onclick = async () => {
-          await apiFetch(`/scenarios/${sc.id}`, { method: "PATCH", body: JSON.stringify({ status: "active" }) });
-          await loadModulesAndScenarios(onOpenRunner);
-        };
-      }
       tbody.appendChild(tr);
 
-      if (isExpanded) {
-        const expRow = document.createElement("tr");
-        expRow.className = "expand-row";
-        const cell = document.createElement("td");
-        cell.colSpan = 4;
-        cell.appendChild(buildPopGrid(sc));
-        expRow.appendChild(cell);
-        tbody.appendChild(expRow);
+      if (open) {
+        children.forEach((tc, cIdx) => {
+          const tcOpen = expandedIds.has(tc.id);
+          const tcDot = tc.ever_passed ? "passed" : "none";
+          const sub = document.createElement("tr");
+          sub.className = `sc-sub ${tcOpen ? "open" : ""}`;
+          sub.innerHTML = `
+            <td class="col-chk"><button class="exp-arrow" type="button">${tcOpen ? "▾" : "▸"}</button></td>
+            <td class="col-num">${idx}.${cIdx + 1}</td>
+            <td class="nm">
+              <span class="dot ${tcDot}">${tc.ever_passed ? "✓" : ""}</span>
+              <span class="sctitle">${tc.title}</span>
+              ${tc.status === "draft" ? `<span class="badge draft" style="margin-left:8px">draft</span>` : ""}
+              <span class="suite-code">${tc.code}</span>
+            </td>
+            <td class="col-act">
+              <div class="act-btns">
+                <a class="rowrun" href="/runner?scenario_id=${tc.id}&ws=${encodeURIComponent(getWorkspace())}" title="Run TC">▶</a>
+                <span class="rowrun-slot"></span>
+              </div>
+            </td>
+          `;
+          sub.onclick = (e) => {
+            if (e.target.closest("a")) return;
+            if (expandedIds.has(tc.id)) expandedIds.delete(tc.id);
+            else expandedIds.add(tc.id);
+            renderScenariosTable(scenarios, moduleId);
+          };
+          tbody.appendChild(sub);
+          if (tcOpen) tbody.appendChild(buildDetailRow(tc, true));
+        });
       }
-    }
-  };
-
-  appendGroup("Test Suites", suites);
-  appendGroup("Test Cases", tcs);
-}
-
-export function buildPopGrid(sc) {
-  const grid = document.createElement("div");
-  grid.className = "pop-grid";
-
-  // 1. Steps
-  const stepsCard = document.createElement("div");
-  stepsCard.className = "pop";
-  const stepsList = (sc.steps || [])
-    .map((s) => `<li><span class="mono">${s.keyword}</span> ${s.target || ""} ${s.value ? `→ <span class="mono">${s.value}</span>` : ""}</li>`)
-    .join("");
-  stepsCard.innerHTML = `<h4>Steps</h4><ol>${stepsList || "<li class='muted'>No steps defined</li>"}</ol>`;
-
-  // 2. Test Data (debounced autosave)
-  const varsCard = document.createElement("div");
-  varsCard.className = "pop";
-  varsCard.innerHTML = `<h4>Test Data</h4>`;
-  const vars = sc.vars || [];
-  if (!vars.length) {
-    varsCard.innerHTML += `<div class="muted" style="font-size:12.5px">No variables defined</div>`;
-  } else {
-    for (const v of vars) {
-      const row = document.createElement("div");
-      row.className = "var-row";
-      row.innerHTML = `<span class="mono muted">${v.key} (${v.env})</span>`;
-      const input = document.createElement("input");
-      input.type = v.field_type === "checkbox" ? "checkbox" : "text";
-      if (v.field_type === "checkbox") input.checked = v.value === "true";
-      else input.value = v.value || "";
-
-      input.oninput = () => {
-        v.value = v.field_type === "checkbox" ? String(input.checked) : input.value;
-        clearTimeout(saveTimer);
-        saveTimer = setTimeout(() => {
-          apiFetch(`/scenarios/${sc.id}/vars`, {
-            method: "PUT",
-            body: JSON.stringify(vars.map(({ env, key, value, field_type, options_json }) => ({
-              env, key, value, field_type, options_json,
-            }))),
-          });
-        }, 450);
-      };
-      row.appendChild(input);
-      varsCard.appendChild(row);
     }
   }
 
-  // 3. Expected Result
-  const expCard = document.createElement("div");
-  expCard.className = "pop";
-  expCard.innerHTML = `<h4>Expected Result</h4><div style="font-size:13px;white-space:pre-wrap">${sc.expected_result || "—"}</div>`;
+  if (standaloneTcs.length) {
+    const sep = document.createElement("tr");
+    sep.className = "sec-sep";
+    sep.innerHTML = `<td colspan="4">Individual Test Cases (${standaloneTcs.length})</td>`;
+    tbody.appendChild(sep);
 
-  grid.appendChild(stepsCard);
-  grid.appendChild(varsCard);
-  grid.appendChild(expCard);
-  return grid;
+    for (const tc of standaloneTcs) {
+      idx += 1;
+      const open = expandedIds.has(tc.id);
+      const dotCls = tc.ever_passed ? "passed" : "none";
+      const tr = document.createElement("tr");
+      tr.className = `sc-sum ${open ? "open" : ""}`;
+      tr.innerHTML = `
+        <td class="col-chk"><button class="exp-arrow" type="button">${open ? "▾" : "▸"}</button></td>
+        <td class="col-num">${idx}</td>
+        <td class="nm">
+          <span class="dot ${dotCls}">${tc.ever_passed ? "✓" : ""}</span>
+          <span class="sctitle">${tc.title}</span>
+          ${tc.status === "draft" ? `<span class="badge draft" style="margin-left:8px">draft</span>` : ""}
+          <span class="suite-code">${tc.code}</span>
+        </td>
+        <td class="col-act">
+          <div class="act-btns">
+            <a class="rowrun" href="/runner?scenario_id=${tc.id}&ws=${encodeURIComponent(getWorkspace())}" title="Run TC">▶</a>
+            <span class="rowrun-slot"></span>
+          </div>
+        </td>
+      `;
+      tr.onclick = (e) => {
+        if (e.target.closest("a")) return;
+        if (expandedIds.has(tc.id)) expandedIds.delete(tc.id);
+        else expandedIds.add(tc.id);
+        renderScenariosTable(scenarios, moduleId);
+      };
+      tbody.appendChild(tr);
+      if (open) tbody.appendChild(buildDetailRow(tc, false));
+    }
+  }
 }
 
-export function initScenarioHandlers(onOpenRunner) {
-  document.getElementById("search-input").oninput = () => loadModulesAndScenarios(onOpenRunner);
-  document.getElementById("status-filter").onchange = () => loadModulesAndScenarios(onOpenRunner);
-  document.getElementById("priority-filter").onchange = () => loadModulesAndScenarios(onOpenRunner);
+function buildDetailRow(sc, isSub) {
+  const tr = document.createElement("tr");
+  tr.className = isSub ? "sc-detail sc-sub-detail" : "sc-detail";
+  const td = document.createElement("td");
+  td.colSpan = 4;
 
-  document.getElementById("btn-new-module").onclick = async () => {
-    const name = prompt("Module name (e.g. Checkout):");
-    if (!name) return;
-    const slug = name.toLowerCase().replace(/[^a-z0-9]+/g, "-");
-    await apiFetch("/modules", { method: "POST", body: JSON.stringify({ name, slug }) });
-    await loadModulesAndScenarios(onOpenRunner);
-  };
+  const grid = document.createElement("div");
+  grid.className = "sc-detail-grid";
 
-  document.getElementById("btn-new-scenario").onclick = async () => {
-    const modules = await apiFetch("/modules");
-    if (!modules.length) {
-      alert("Create a Module first.");
-      return;
+  const stepsHtml = (sc.steps || [])
+    .map((s) => `<li><span class="mono">${s.keyword}</span> ${s.target || ""} ${s.value ? `→ <span class="mono">${s.value}</span>` : ""}</li>`)
+    .join("");
+  const col1 = document.createElement("div");
+  col1.className = "sc-detail-col";
+  col1.innerHTML = `<h4>Steps</h4><div class="pop"><ol class="poplist">${stepsHtml || "<li class='dim'>No steps yet</li>"}</ol></div>`;
+
+  const col2 = document.createElement("div");
+  col2.className = "sc-detail-col";
+  col2.innerHTML = `<h4>Test Data</h4>`;
+  const dataPop = document.createElement("div");
+  dataPop.className = "pop fieldlist";
+  const vars = sc.vars || [];
+  if (!vars.length) {
+    dataPop.innerHTML = `<span class="dim" style="font-size:12px">No test variables</span>`;
+  } else {
+    for (const v of vars) {
+      if (v.field_type === "checkbox") {
+        const lbl = document.createElement("label");
+        lbl.className = "vcheck";
+        const chk = document.createElement("input");
+        chk.type = "checkbox";
+        chk.checked = v.value === "true";
+        chk.onchange = () => { v.value = String(chk.checked); queueSaveVars(sc.id, vars); };
+        lbl.appendChild(chk);
+        lbl.appendChild(document.createTextNode(v.key));
+        dataPop.appendChild(lbl);
+      } else {
+        const inp = document.createElement("input");
+        inp.className = "vfield";
+        inp.value = v.value || "";
+        inp.placeholder = `${v.key} (${v.env})`;
+        inp.oninput = () => { v.value = inp.value; queueSaveVars(sc.id, vars); };
+        dataPop.appendChild(inp);
+      }
     }
-    const code = prompt("Scenario code (e.g. TC-001):");
-    const title = prompt("Scenario title:");
-    if (!code || !title) return;
-    await apiFetch("/scenarios", {
-      method: "POST",
-      body: JSON.stringify({ module_id: modules[0].id, code, title, target_type: "api", status: "draft" }),
+  }
+  col2.appendChild(dataPop);
+
+  const col3 = document.createElement("div");
+  col3.className = "sc-detail-col";
+  col3.innerHTML = `<h4>Expected Result</h4><div class="pop"><ol class="poplist"><li>${sc.expected_result || "<span class='dim'>—</span>"}</li></ol></div>`;
+
+  grid.appendChild(col1);
+  grid.appendChild(col2);
+  grid.appendChild(col3);
+  td.appendChild(grid);
+  tr.appendChild(td);
+  return tr;
+}
+
+function queueSaveVars(scenarioId, vars) {
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(() => {
+    apiFetch(`/scenarios/${scenarioId}/vars`, {
+      method: "PUT",
+      body: JSON.stringify(vars.map(({ env, key, value, field_type, options_json }) => ({
+        env, key, value, field_type, options_json,
+      }))),
     });
-    await loadModulesAndScenarios(onOpenRunner);
-  };
+  }, 450);
 }

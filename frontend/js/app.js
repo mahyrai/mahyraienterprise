@@ -1,55 +1,89 @@
 import { apiFetch } from "./api.js";
-import { initRunnerHandlers, selectRunnerTarget, setRunnerScenarios } from "./runner.js";
-import { initScenarioHandlers, loadModulesAndScenarios } from "./scenarios.js";
+import { loadScenarios } from "./scenarios.js";
+import { initTheme } from "./theme.js";
 
-function initTheme() {
-  const saved = localStorage.getItem("mahyrai-theme") || "light";
-  const btn = document.getElementById("btn-theme-toggle");
-  const apply = (theme) => {
-    if (theme === "dark") document.documentElement.setAttribute("data-theme", "dark");
-    else document.documentElement.removeAttribute("data-theme");
-    btn.textContent = theme === "dark" ? "☀ Light" : "🌙 Dark";
-    localStorage.setItem("mahyrai-theme", theme);
+let activeTab = "module";
+let activeModuleId = "";
+
+async function renderNavAndModules() {
+  const modules = await apiFetch("/modules");
+  const nav = document.getElementById("navTabs");
+  nav.innerHTML = "";
+
+  const addTab = (label, tabName, modId = "") => {
+    const btn = document.createElement("button");
+    btn.textContent = label;
+    const isActive = activeTab === tabName && (tabName !== "module" || activeModuleId === modId);
+    if (isActive) btn.classList.add("active");
+    btn.onclick = () => {
+      activeTab = tabName;
+      activeModuleId = modId;
+      document.querySelectorAll("#navTabs button").forEach((b) => b.classList.remove("active"));
+      btn.classList.add("active");
+      document.querySelectorAll(".tab").forEach((t) => t.classList.remove("active"));
+      document.getElementById(`tab-${tabName}`).classList.add("active");
+      document.body.className = `tab-${tabName}-active`;
+      if (tabName === "module") loadScenarios(activeModuleId);
+    };
+    nav.appendChild(btn);
   };
-  apply(saved);
-  btn.onclick = () => {
-    const isDark = document.documentElement.getAttribute("data-theme") === "dark";
-    apply(isDark ? "light" : "dark");
-  };
-}
 
-function switchView(viewName) {
-  document.querySelectorAll(".nav-btn").forEach((btn) => {
-    btn.classList.toggle("active", btn.dataset.view === viewName);
+  if (!modules.length) addTab("Scenarios", "module", "");
+  else modules.forEach((m, i) => {
+    if (i === 0 && activeModuleId === "") activeModuleId = m.id;
+    addTab(m.name, "module", m.id);
   });
-  document.querySelectorAll(".view").forEach((sec) => {
-    sec.classList.toggle("active", sec.id === `view-${viewName}`);
-  });
-}
-
-function openInRunner(scenario) {
-  switchView("runner");
-  if (scenario) selectRunnerTarget(scenario);
+  addTab("AI", "ai");
+  addTab("Config", "config");
 }
 
 async function checkHealth() {
-  const pill = document.getElementById("health-pill");
+  const el = document.getElementById("sc-health");
   try {
     const data = await apiFetch("/health");
-    pill.textContent = `healthy (${data.database})`;
-    pill.className = "pill pill-pass";
+    el.textContent = `Ready · DB ${data.database}`;
   } catch {
-    pill.textContent = "offline";
-    pill.className = "pill pill-fail";
+    el.textContent = "Offline";
   }
 }
 
-document.querySelectorAll(".nav-btn").forEach((btn) => {
-  btn.onclick = () => switchView(btn.dataset.view);
-});
-
 initTheme();
-initScenarioHandlers(openInRunner);
-initRunnerHandlers();
+document.getElementById("modSearchBtn").onclick = () => {
+  document.getElementById("modSearchWrap").classList.toggle("open");
+  document.getElementById("modSearch").focus();
+};
+document.getElementById("modSearch").oninput = () => loadScenarios(activeModuleId);
+
+const toggleAiSide = () => document.getElementById("aiGrid").classList.toggle("side-hidden");
+document.getElementById("aiSideToggle").onclick = toggleAiSide;
+document.getElementById("aiSideToggleChat").onclick = toggleAiSide;
+
+document.getElementById("btnNewModule").onclick = async () => {
+  const name = prompt("Module name (e.g. Web App):");
+  if (!name) return;
+  const slug = name.toLowerCase().replace(/[^a-z0-9]+/g, "-");
+  const mod = await apiFetch("/modules", { method: "POST", body: JSON.stringify({ name, slug }) });
+  activeModuleId = mod.id;
+  await renderNavAndModules();
+  await loadScenarios(activeModuleId);
+};
+
+document.getElementById("btnNewScenario").onclick = async () => {
+  const modules = await apiFetch("/modules");
+  if (!modules.length) {
+    alert("Create a Module first.");
+    return;
+  }
+  const modId = activeModuleId || modules[0].id;
+  const code = prompt("Scenario code (e.g. TC-001):");
+  const title = prompt("Scenario title:");
+  if (!code || !title) return;
+  await apiFetch("/scenarios", {
+    method: "POST",
+    body: JSON.stringify({ module_id: modId, code, title, target_type: "api", status: "draft" }),
+  });
+  await loadScenarios(activeModuleId);
+};
+
 checkHealth();
-loadModulesAndScenarios(openInRunner).then(setRunnerScenarios);
+renderNavAndModules().then(() => loadScenarios(activeModuleId));
