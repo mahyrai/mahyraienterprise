@@ -1,0 +1,62 @@
+/* mahyrAI — Design Tokens & Base UI Primitives (Light + Dark) */
+
+:root {
+  /* Surfaces & Borders (Light default) */
+  --bg: #f6f6f4;
+  --surface: #ffffff;
+  --surface-2: #f3f3f0;
+  --border: #e6e6e2;
+  --divider: #f0f0ec;
+  --header-bg: rgba(246, 246, 244, 0.85);
+
+  /* Typography */
+  --text: #131316;
+  --muted: #646468;
+  --faint: #98989c;
+  --font-sans: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+
+  /* Brand & Semantic */
+  --brand: #0f7a6b;
+  --accent: #10b095;
+  --accent-soft: #ebf7f5;
+  --ok: #1a7e4c;
+  --ok-soft: #ecf6f0;
+  --bad: #e02444;
+  --bad-soft: rgba(224, 36, 68, 0.10);
+  --warn: #b87a14;
+  --warn-soft: #fdf5e6;
+
+  /* Layout & Radii */
+  --pad: 24px;
+  --maxw: 100%;
+  --radius-sm: 6px;
+  --radius-md: 8px;
+  --radius-lg: 12px;
+  --radius-xl: 14px;
+  --shadow-sm: 0 1px 4px rgba(0, 0, 0, 0.04);
+  --shadow-pop: 0 12px 28px rgba(0, 0, 0, 0.16);
+}
+
+[data-theme="dark"] {
+  --bg: #0f1115;
+  --surface: #171a21;
+  --surface-2: #1f242e;
+  --border: #2a303d;
+  --divider: #242936;
+  --header-bg: rgba(23, 26, 33, 0.92);
+
+  --text: #eef1f6;
+  --muted: #98a2b3;
+  --faint: #667085;
+
+  --brand: #10b095;
+  --accent: #34d0c3;
+  --accent-soft: rgba(16, 176, 149, 0.14);
+  --ok: #3ecf8e;
+  --ok-soft: rgba(62, 207, 142, 0.14);
+  --bad: #ff6b81;
+  --bad-soft: rgba(224, 36, 68, 0.16);
+  --warn: #f5b942;
+  --warn-soft: rgba(245, 185, 66, 0.14);
+}
